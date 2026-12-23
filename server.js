@@ -5,11 +5,14 @@ const url = require("url");
 const { execFile } = require("child_process");
 const { JourneyEngine } = require("./lib/journey");
 const { pack, unpack, PackedLines } = require("./lib/packed-lines");
+const { pageInfo, withPageInfo, sitemap, robots } = require("./lib/page-info");
 const { dueTrains, startTimetableUpdater } = require("./lib/timetable-updater");
 
 const PORT = Number(process.env.PORT) || 3456;
 // A hosted copy needs HOST=0.0.0.0; on its own the server is for this computer only.
 const HOST = process.env.HOST || "127.0.0.1";
+// The public address, for search engines and link previews. Render sets its own.
+const SITE_URL = (process.env.SITE_URL || process.env.RENDER_EXTERNAL_URL || `http://${HOST}:${PORT}`).replace(/\/+$/, "");
 const ROOT = __dirname;
 const PUBLIC_DIR = path.join(ROOT, "public");
 const DIST_DIR = path.join(ROOT, "dist");
@@ -679,6 +682,7 @@ const MIME_TYPES = {
   ".json": "application/json; charset=utf-8",
   ".geojson": "application/geo+json; charset=utf-8",
   ".pmtiles": "application/octet-stream",
+  ".jpg": "image/jpeg",
   ".png": "image/png",
   ".svg": "image/svg+xml",
   ".ico": "image/x-icon",
@@ -693,6 +697,15 @@ function sendJson(res, statusCode, payload) {
     "Cache-Control": "no-cache",
   });
   res.end(body);
+}
+
+function sendText(req, res, type, text) {
+  res.writeHead(200, {
+    "Content-Type": `${type}; charset=utf-8`,
+    "Content-Length": Buffer.byteLength(text),
+    "Cache-Control": "no-cache",
+  });
+  res.end(req.method === "HEAD" ? undefined : text);
 }
 
 /** The Brotli copy that `npm run build` made, if the browser takes it and it is up to date. */
@@ -1153,7 +1166,7 @@ function buildStationPayload(code) {
 
 function handleRequest(req, res) {
   const parsedUrl = url.parse(req.url, true);
-  let pathname = decodeURIComponent(parsedUrl.pathname || "/");
+  const pathname = decodeURIComponent(parsedUrl.pathname || "/");
   if (pathname.includes("\0")) throw new URIError("null byte in address");
 
   if (pathname.startsWith("/api/")) {
@@ -1163,8 +1176,11 @@ function handleRequest(req, res) {
   // Map data lives in public/data; everything else is the built app in dist/.
   const baseDir = pathname.startsWith("/data/") ? PUBLIC_DIR : DIST_DIR;
   if (pathname === "/" || pathname === "/journey" || pathname === "/map") {
-    pathname = "/index.html";
+    const html = fs.readFileSync(path.join(DIST_DIR, "index.html"), "utf8");
+    return sendText(req, res, "text/html", withPageInfo(html, pageInfo(pathname, parsedUrl.query, stationByCode), SITE_URL));
   }
+  if (pathname === "/sitemap.xml") return sendText(req, res, "application/xml", sitemap(SITE_URL));
+  if (pathname === "/robots.txt") return sendText(req, res, "text/plain", robots(SITE_URL));
   const target = path.normalize(path.join(baseDir, pathname));
   if (!target.startsWith(baseDir + path.sep)) {
     res.writeHead(403);

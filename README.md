@@ -52,6 +52,7 @@ Then open <http://127.0.0.1:3456>. The map and timetables are in the repository,
 | `PORT` | The port to use. The default is `3456` |
 | `HOST` | The address to listen on. The default, `127.0.0.1`, is for this computer only; a hosted copy needs `0.0.0.0` |
 | `TIMETABLE_UPDATES=off` | Stops the [background timetable checks](#timetable-updates) |
+| `SITE_URL` | The public address, such as `https://example.com`, for search engines and link previews. Render sets its own |
 | `SAVED_DIR` | The folder for what the server saves: timetable updates and the visitor count. The default is `saved` |
 
 ## Features
