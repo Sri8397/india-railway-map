@@ -3,7 +3,9 @@
 </h1>
 
 <p align="center">
-  <a href="#run-it"><b>Run it</b></a>
+  <a href="https://railscanner-02xt.onrender.com"><b>Open the site</b></a>
+  &nbsp;·&nbsp;
+  <a href="#run-it">Run it</a>
   &nbsp;·&nbsp;
   <a href="#features">Features</a>
   &nbsp;·&nbsp;
@@ -21,6 +23,11 @@
 <p align="center">
   A journey planner and railway map for India.<br>
   Search about 6,000 trains and 8,700 stations, with the quickest trips first.
+</p>
+
+<p align="center">
+  <a href="https://railscanner-02xt.onrender.com"><img src="https://img.shields.io/badge/Open-RailScanner-ffc813?style=for-the-badge&labelColor=141a46" alt="Open RailScanner"></a><br>
+  <sub>It runs on a free server that sleeps when nobody is visiting, so the first page can take about a minute.</sub>
 </p>
 
 ![The network map, with main lines drawn darker and thicker](docs/network-map.jpg)

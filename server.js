@@ -1186,6 +1186,9 @@ const server = http.createServer((req, res) => {
   }
 });
 
+// Build the trip search now, so that the first visitor does not wait for it.
+getJourneyEngine();
+
 server.listen(PORT, HOST, () => {
   console.log(
     `India Railway Map running at http://${HOST}:${PORT} (${stations.length} stations, ${trains.length} trains loaded)`
