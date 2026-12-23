@@ -461,7 +461,7 @@ kbd { padding: 0.05rem 0.45rem; background: var(--soft); border: 1px solid var(-
 [data-theme="dark"] .finder.compact { box-shadow: var(--shade); }
 [data-theme="dark"] .tick input { accent-color: var(--board); }
 [data-theme="dark"] .foot { background: #000; color: #ededed; }
-[data-theme="dark"] .foot .sleepers { background: #000; }
+[data-theme="dark"] .foot .sleepers { background-color: #000; }
 [data-theme="dark"] .maplibregl-ctrl-group, [data-theme="dark"] .maplibregl-ctrl-attrib { background: var(--card); color: var(--ink); }
 [data-theme="dark"] .maplibregl-ctrl-group .maplibregl-ctrl-icon, [data-theme="dark"] .maplibregl-ctrl-attrib-button { filter: invert(1); }
 /* The home illustration after dark: moon, lit windows, lit station clock. */

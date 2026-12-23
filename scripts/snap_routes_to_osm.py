@@ -196,7 +196,7 @@ def main():
     # Scraped/live trains often only have station coordinates.  Snap their
     # consecutive station pairs too, otherwise the client draws long straight
     # lines between stops.
-    scraped_path = os.path.join(RAW, "scraped_trains.json")
+    scraped_path = os.path.join(ROOT, os.environ.get("SAVED_DIR") or "saved", "scraped_trains.json")
     if os.path.exists(scraped_path):
         scraped = json.load(open(scraped_path, "r", encoding="utf-8"))
         for rec in scraped.values():

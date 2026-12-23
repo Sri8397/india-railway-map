@@ -461,7 +461,7 @@ for num, tinfo in ivb_timetables.items():
     })
     ivb_schedules[num] = sched_entries
 
-# Merge live-scraped trains from raw_data/scraped_trains.json (updates old routes & adds newer trains)
+# Merge live-scraped trains from saved/scraped_trains.json (updates old routes & adds newer trains)
 def same_endpoint(a, b):
     if a == b:
         return True
@@ -470,7 +470,7 @@ def same_endpoint(a, b):
     return bool(ca and cb and math.hypot(ca[0] - cb[0], ca[1] - cb[1]) < 0.05)
 
 
-scraped_path = os.path.join(RAW, "scraped_trains.json")
+scraped_path = os.path.join(ROOT, os.environ.get("SAVED_DIR") or "saved", "scraped_trains.json")
 if os.path.exists(scraped_path):
     scraped_dict = json.load(open(scraped_path, "r", encoding="utf-8"))
     trains_by_num = {t["number"]: t for t in compact_trains}

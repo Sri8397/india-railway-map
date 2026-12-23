@@ -4,6 +4,7 @@ const path = require("path");
 const url = require("url");
 const { execFile } = require("child_process");
 const { JourneyEngine } = require("./lib/journey");
+const { pack, unpack, PackedLines } = require("./lib/packed-lines");
 const { dueTrains, startTimetableUpdater } = require("./lib/timetable-updater");
 
 const PORT = Number(process.env.PORT) || 3456;
@@ -12,6 +13,10 @@ const HOST = process.env.HOST || "127.0.0.1";
 const ROOT = __dirname;
 const PUBLIC_DIR = path.join(ROOT, "public");
 const DIST_DIR = path.join(ROOT, "dist");
+// Everything the running server saves. A hosted copy points SAVED_DIR at its
+// permanent disk; scripts/scrape_trains.py reads the same setting.
+const SAVED_DIR = path.resolve(ROOT, process.env.SAVED_DIR || "saved");
+fs.mkdirSync(SAVED_DIR, { recursive: true });
 
 // Load pre-processed station & train search datasets into memory
 const stations = JSON.parse(
@@ -20,6 +25,10 @@ const stations = JSON.parse(
 const allTrains = JSON.parse(
   fs.readFileSync(path.join(ROOT, "server_data", "trains.json"), "utf8")
 );
+for (const t of allTrains) {
+  t.path = pack(t.coords);
+  delete t.coords;
+}
 // Slip coaches are parts of a parent train, not separate services.
 const trains = allTrains.filter((t) => !/slip/i.test(String(t.number || "")));
 if (trains.length !== allTrains.length) {
@@ -30,9 +39,9 @@ const schedulesByTrain = fs.existsSync(schedulesPath)
   ? JSON.parse(fs.readFileSync(schedulesPath, "utf8"))
   : {};
 const osmSegmentsPath = path.join(ROOT, "server_data", "osm_segments.json");
-const osmSegments = fs.existsSync(osmSegmentsPath)
-  ? JSON.parse(fs.readFileSync(osmSegmentsPath, "utf8"))
-  : {};
+const osmSegments = new PackedLines(
+  fs.existsSync(osmSegmentsPath) ? JSON.parse(fs.readFileSync(osmSegmentsPath, "utf8")) : {}
+);
 
 // Lazily built journey-planning engine.  It is rebuilt after a background
 // station scrape adds new timetable data to the in-memory schedule map.
@@ -118,9 +127,9 @@ function trainDurationInfo(train) {
 }
 
 function expandTrainCoords(train) {
-  const raw = train.coords || [];
+  const raw = unpack(train.path);
   if (raw.length < 2) return raw;
-  if (!osmSegments || Object.keys(osmSegments).length === 0) return raw;
+  if (!osmSegments.size) return raw;
   const isVb = train.type === "VB" || train.type === "VBS";
 
   const out = [];
@@ -144,7 +153,7 @@ function expandTrainCoords(train) {
     const p0 = forward ? [ax, ay] : [bx, by];
     const p1 = forward ? [bx, by] : [ax, ay];
     const key = `${fmtCoord4(p0)}|${fmtCoord4(p1)}`;
-    const seg = osmSegments[key];
+    const seg = osmSegments.get(key);
 
     if (seg && seg.length >= 2) {
       const pts = forward ? seg : seg.slice().reverse();
@@ -359,7 +368,7 @@ for (const s of stations) {
 }
 
 for (const t of trains) {
-  for (const [lon, lat] of t.coords) {
+  for (const [lon, lat] of unpack(t.path)) {
     const gx = Math.round(lon * 20);
     const gy = Math.round(lat * 20);
     const bucket = stationGrid.get(`${gx},${gy}`);
@@ -404,8 +413,8 @@ function getScheduleStopIndex() {
 }
 
 const SCRAPE_TTL_SEC = 24 * 60 * 60;
-const STATION_CACHE_PATH = path.join(ROOT, "raw_data", "station_scrape_cache.json");
-const SCRAPED_TRAINS_PATH = path.join(ROOT, "raw_data", "scraped_trains.json");
+const STATION_CACHE_PATH = path.join(SAVED_DIR, "station_scrape_cache.json");
+const SCRAPED_TRAINS_PATH = path.join(SAVED_DIR, "scraped_trains.json");
 const inFlightStationScrapes = new Set();
 const inFlightTrainScrapes = new Set();
 const trainScrapeQueue = [];
@@ -478,10 +487,10 @@ function mergeScrapedIntoMemory(records) {
       existing.type &&
       (existing.type === "VB" ||
         existing.type === "VBS" ||
-        (sameFrom && sameTo && existing.coords.length >= coords.length));
+        (sameFrom && sameTo && existing.path.length / 2 >= coords.length));
 
-    const finalCoords = useExistingCoords ? existing.coords : coords;
-    if (finalCoords.length < 2) continue;
+    const finalPath = useExistingCoords ? existing.path : pack(coords);
+    if (finalPath.length < 4) continue;
 
     const fromSt = stationByCode.get((sc.from_code || "").toUpperCase());
     const rec = {
@@ -500,7 +509,7 @@ function mergeScrapedIntoMemory(records) {
       distance: sc.distance || 0,
       classes: (existing && existing.classes) || "",
       return_train: (existing && existing.return_train) || "",
-      coords: finalCoords,
+      path: finalPath,
     };
     if (sc.days) rec.days = sc.days;
 
@@ -686,6 +695,19 @@ function sendJson(res, statusCode, payload) {
   res.end(body);
 }
 
+/** The Brotli copy that `npm run build` made, if the browser takes it and it is up to date. */
+function compressedCopy(req, filePath, stat) {
+  if (!/\bbr\b/.test(req.headers["accept-encoding"] || "")) return null;
+  const base = filePath.startsWith(PUBLIC_DIR + path.sep) ? PUBLIC_DIR : DIST_DIR;
+  const copy = path.join(DIST_DIR, "compressed", `${path.relative(base, filePath)}.br`);
+  try {
+    const copyStat = fs.statSync(copy);
+    return copyStat.mtimeMs >= stat.mtimeMs ? { path: copy, size: copyStat.size } : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 function serveFile(req, res, filePath) {
   fs.stat(filePath, (err, stat) => {
     if (err || !stat.isFile()) {
@@ -729,27 +751,66 @@ function serveFile(req, res, filePath) {
       return;
     }
 
-    res.writeHead(200, {
-      "Content-Length": total,
+    const copy = compressedCopy(req, filePath, stat);
+    // A weak tag: the plain file and its compressed copy hold the same thing.
+    const etag = `W/"${total.toString(36)}-${Math.floor(stat.mtimeMs).toString(36)}"`;
+    const headers = {
+      ETag: etag,
+      Vary: "Accept-Encoding",
       "Accept-Ranges": "bytes",
       "Content-Type": contentType,
       "Cache-Control":
-        path.basename(filePath) === "rail_patches.geojson"
+        path.dirname(filePath) === path.join(DIST_DIR, "assets")
+          ? "public, max-age=31536000, immutable" // the name changes with the contents
+          : path.basename(filePath) === "rail_patches.geojson"
           ? "no-cache"
           : ext === ".pmtiles" || ext === ".geojson"
           ? "public, max-age=3600"
           : "no-cache",
-    });
+    };
+    if ((req.headers["if-none-match"] || "").split(/,\s*/).includes(etag)) {
+      res.writeHead(304, headers);
+      res.end();
+      return;
+    }
+    if (copy) headers["Content-Encoding"] = "br";
+    res.writeHead(200, { ...headers, "Content-Length": copy ? copy.size : total });
     if (req.method === "HEAD") {
       res.end();
       return;
     }
-    fs.createReadStream(filePath).pipe(res);
+    fs.createReadStream(copy ? copy.path : filePath).pipe(res);
   });
+}
+
+// Unique visitors are counted as browsers: a cookie marks one already counted,
+// so only the total is stored, nothing about who visited.
+const VISITS_PATH = path.join(SAVED_DIR, "visits.json");
+
+function countVisit(req, res) {
+  let visitors = 0;
+  try {
+    visitors = JSON.parse(fs.readFileSync(VISITS_PATH, "utf8")).visitors || 0;
+  } catch (err) {
+    // No file yet means nobody has been counted. A damaged one must not be overwritten.
+    if (err.code !== "ENOENT") throw err;
+  }
+  if (req.method === "POST") {
+    if (!/(^|;\s*)rs_seen=1(;|$)/.test(req.headers.cookie || "")) {
+      visitors += 1;
+      fs.writeFileSync(`${VISITS_PATH}.tmp`, JSON.stringify({ visitors }));
+      fs.renameSync(`${VISITS_PATH}.tmp`, VISITS_PATH);
+    }
+    // Renewed on every visit, so a returning browser stays counted once.
+    res.setHeader("Set-Cookie", "rs_seen=1; Max-Age=34560000; Path=/; SameSite=Lax; HttpOnly");
+  }
+  sendJson(res, 200, { visitors });
 }
 
 function handleApi(req, res, parsedUrl) {
   const pathname = parsedUrl.pathname;
+
+  if (pathname === "/api/visits") return countVisit(req, res);
 
   if (pathname === "/api/journey") {
     const q = parsedUrl.query || {};
@@ -1134,7 +1195,7 @@ server.listen(PORT, HOST, () => {
 });
 
 function startUpdater() {
-  const checksPath = path.join(ROOT, "raw_data", "train_checks.json");
+  const checksPath = path.join(SAVED_DIR, "train_checks.json");
   const failures = readJson(checksPath);
   const busy = (code) => {
     const station = stationByCode.get(String(code || "").toUpperCase());

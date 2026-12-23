@@ -1,0 +1,21 @@
+# Hosting on Render's free plan: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: railscanner
+    runtime: node
+    plan: free
+    region: singapore # the nearest one to India
+    buildCommand: npm ci --include=dev && npm run build
+    # The free plan has 512 MB. Without a limit, starting up takes more.
+    startCommand: node --max-old-space-size=256 server.js
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: HOST
+        value: 0.0.0.0
+      - key: TZ
+        value: Asia/Kolkata
+      # Nothing is kept when a free server sleeps, so weekly checks are no use there.
+      - key: TIMETABLE_UPDATES
+        value: "off"

@@ -1,5 +1,6 @@
 <script>
   import { link } from "../lib/router.svelte.js";
+  import VisitorBoard from "./VisitorBoard.svelte";
 </script>
 
 <footer class="foot">
@@ -18,6 +19,7 @@
     <div>
       <h2>Data</h2>
       <p>Tracks © OpenStreetMap contributors, via HDX. Stations and schedules from DataMeet Railways.</p>
+      <VisitorBoard />
     </div>
   </div>
 </footer>

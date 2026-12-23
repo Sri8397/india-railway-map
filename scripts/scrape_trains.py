@@ -22,12 +22,14 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, "raw_data")
 SERVER_DATA = os.path.join(ROOT, "server_data")
-SCRAPED_PATH = os.path.join(RAW, "scraped_trains.json")
-STATION_CACHE_PATH = os.path.join(RAW, "station_scrape_cache.json")
+# Everything the running server saves; server.js reads the same setting.
+SAVED_DIR = os.path.join(ROOT, os.environ.get("SAVED_DIR") or "saved")
+SCRAPED_PATH = os.path.join(SAVED_DIR, "scraped_trains.json")
+STATION_CACHE_PATH = os.path.join(SAVED_DIR, "station_scrape_cache.json")
 TTL_SECONDS = 24 * 60 * 60
 
-CHECKS_PATH = os.path.join(RAW, "train_checks.json")
-BATCH_LOCK_PATH = os.path.join(RAW, ".update_batch.lock")
+CHECKS_PATH = os.path.join(SAVED_DIR, "train_checks.json")
+BATCH_LOCK_PATH = os.path.join(SAVED_DIR, ".update_batch.lock")
 DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 DAY_RE = re.compile(
     r'aria-hidden="true">(Sun|Mon|Tue|Wed|Thu|Fri|Sat)</span>\s*<span class="sr-only">[^<]*?(runs|no service)', re.I
@@ -303,8 +305,8 @@ def merge_into(path, records):
     """Atomically merge records into a JSON file, whoever else is saving to it."""
     if not records:
         return
-    os.makedirs(RAW, exist_ok=True)
-    with open(os.path.join(RAW, ".scraped_trains.lock"), "w", encoding="utf-8") as lock:
+    os.makedirs(SAVED_DIR, exist_ok=True)
+    with open(os.path.join(SAVED_DIR, ".scraped_trains.lock"), "w", encoding="utf-8") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         current = {}
         if os.path.exists(path):
@@ -363,7 +365,7 @@ def main():
     args = parser.parse_args()
 
     if args.batch:
-        os.makedirs(RAW, exist_ok=True)
+        os.makedirs(SAVED_DIR, exist_ok=True)
         with open(BATCH_LOCK_PATH, "w", encoding="utf-8") as lock:
             try:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -410,7 +412,7 @@ def main():
     if not targets:
         if station_code:
             station_cache[station_code] = now_ts
-            os.makedirs(RAW, exist_ok=True)
+            os.makedirs(SAVED_DIR, exist_ok=True)
             with open(STATION_CACHE_PATH, "w", encoding="utf-8") as f:
                 json.dump(station_cache, f, separators=(",", ":"))
         print(json.dumps({"scraped": 0, "records": {}}) if args.quiet else "No trains found to scrape.")

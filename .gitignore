@@ -3,7 +3,10 @@
 /dist/
 /.venv/
 
-# Source downloads, and what the running server saves.
+# What the running server saves: timetable updates and the visitor count
+/saved/
+
+# Source downloads.
 # The server needs only the running days and the Vande Bharat set.
 /raw_data/*
 !/raw_data/train_days.json

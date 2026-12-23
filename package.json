@@ -4,9 +4,9 @@
   "description": "",
   "main": "server.js",
   "scripts": {
-    "prestart": "vite build",
+    "prestart": "npm run build",
     "start": "node server.js",
-    "build": "vite build",
+    "build": "vite build && node scripts/compress.js",
     "prepare-data": "python3 scripts/prepare_data.py && python3 scripts/apply_train_renumbering.py && python3 scripts/build_station_links.py && python3 scripts/snap_routes_to_osm.py"
   },
   "keywords": [],

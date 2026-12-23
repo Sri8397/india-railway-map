@@ -46,7 +46,7 @@ def fake_fetch(url, timeout=0):
 asked = []
 s.fetch_text = fake_fetch
 with tempfile.TemporaryDirectory() as folder:
-    s.RAW, s.SCRAPED_PATH, s.CHECKS_PATH = folder, f"{folder}/trains.json", f"{folder}/checks.json"
+    s.SAVED_DIR, s.SCRAPED_PATH, s.CHECKS_PATH = folder, f"{folder}/trains.json", f"{folder}/checks.json"
     saved = {n: {"number": n, "stops": ["old"]} for n in [*PAGES, "20000"]}
     json.dump(saved, open(s.SCRAPED_PATH, "w"))
 

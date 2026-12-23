@@ -8,6 +8,16 @@
         "start"
       ],
       "port": 3456
+    },
+    {
+      "name": "railway-map-preview",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "TIMETABLE_UPDATES=off",
+        "npm",
+        "start"
+      ],
+      "port": 3457
     }
   ]
 }
