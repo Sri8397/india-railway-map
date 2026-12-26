@@ -1,11 +1,13 @@
 <script>
   import { route, link } from "../lib/router.svelte.js";
+  import { ai } from "../lib/ai.svelte.js";
   import ThemeSwitch from "./ThemeSwitch.svelte";
-  const links = [
+  const links = $derived([
     ["/", "Plan a journey"],
     ["/map", "Network map"],
     ["/map?trains=all", "All trains"],
-  ];
+    ...(ai.enabled ? [["/enquiry", "Enquiry"]] : []),
+  ]);
 </script>
 
 <header class="top">

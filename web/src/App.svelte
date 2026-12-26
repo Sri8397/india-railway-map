@@ -5,6 +5,10 @@
   import Home from "./pages/Home.svelte";
   import Results from "./pages/Results.svelte";
   import MapExplorer from "./pages/MapExplorer.svelte";
+  import Enquiry from "./pages/Enquiry.svelte";
+  import { checkAi } from "./lib/ai.svelte.js";
+
+  checkAi();
 
   const onMap = $derived(route.path === "/map");
   // The map is built on first visit, then kept so it remembers where you were.
@@ -14,6 +18,7 @@
   const title = $derived.by(() => {
     if (route.path + route.search === first.page) return first.title;
     if (onMap) return "Network map · RailScanner";
+    if (route.path === "/enquiry") return "Enquiry: ask about trains · RailScanner";
     if (route.path !== "/journey") return "RailScanner · Find your train across India";
     return journey.from && journey.to ? `${journey.from.name} to ${journey.to.name} trains · RailScanner` : "Trains · RailScanner";
   });
@@ -28,6 +33,8 @@
 <Header />
 {#if route.path === "/journey"}
   <Results />
+{:else if route.path === "/enquiry"}
+  <Enquiry />
 {:else if !onMap}
   <Home />
 {/if}

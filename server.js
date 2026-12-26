@@ -3,11 +3,15 @@ const fs = require("fs");
 const path = require("path");
 const url = require("url");
 const { execFile } = require("child_process");
+const { createAi, AiError } = require("./lib/ai");
 const { JourneyEngine } = require("./lib/journey");
 const { createVisits } = require("./lib/visits");
 const { pack, unpack, PackedLines } = require("./lib/packed-lines");
 const { pageInfo, withPageInfo, sitemap, robots } = require("./lib/page-info");
 const { dueTrains, startTimetableUpdater } = require("./lib/timetable-updater");
+
+// Private settings, such as the AI token, may be kept in a .env file.
+if (fs.existsSync(path.join(__dirname, ".env"))) process.loadEnvFile(path.join(__dirname, ".env"));
 
 const PORT = Number(process.env.PORT) || 3456;
 // A hosted copy needs HOST=0.0.0.0; on its own the server is for this computer only.
@@ -820,10 +824,195 @@ async function countVisit(req, res) {
   }
 }
 
+/** Every station along a train's route, with times where it stops, and the route line. */
+function trainStops(train) {
+  const scheduled = schedulesByTrain[String(train.number).toUpperCase()];
+  const routeCoords = expandTrainCoords(train);
+  let stops = [];
+  if (Array.isArray(scheduled) && scheduled.length > 0) {
+    stops = scheduled.map(([code, sname, szone, arr, dep, day, isStop]) => {
+      const st = stationByCode.get(code);
+      const arrInfo = parseScheduleClock(arr);
+      const depInfo = parseScheduleClock(dep);
+      const baseDay = Math.max(1, Number(day) || 1);
+      const arrivalDay = arrInfo
+        ? baseDay + arrInfo.dayOffset
+        : depInfo
+        ? baseDay + depInfo.dayOffset
+        : null;
+      const departureDay = depInfo ? baseDay + depInfo.dayOffset : arrivalDay;
+      return {
+        code,
+        name: st ? st.name : sname || code,
+        zone: st ? st.zone : szone || "",
+        lon: st ? st.lon : null,
+        lat: st ? st.lat : null,
+        arrival: arrInfo ? arrInfo.text : null,
+        departure: depInfo ? depInfo.text : null,
+        day: arrivalDay != null ? arrivalDay : departureDay,
+        arrivalDay,
+        departureDay,
+        is_stop: Boolean(isStop),
+        halt_mins: isStop ? computeHaltMins(arr, dep) : 0,
+        has_station: Boolean(st),
+      };
+    });
+  }
+
+  // Fallback: the timetable is missing, has no usable times, or lists only
+  // its commercial stops without any intermediate/pass-through stations.
+  // Match the stations that actually sit along the route so the details panel
+  // still lists what the train runs through.
+  const timedUsableStops = stops.filter(
+    (st) =>
+      st.is_stop &&
+      st.lon != null &&
+      st.lat != null &&
+      (st.arrival || st.departure)
+  ).length;
+  const passingStops = stops.filter((st) => !st.is_stop).length;
+  if (stops.length < 2 || timedUsableStops < 2) {
+    stops = enrichStopsWithRouteStations(stops, routeCoords, {
+      promoteUntimed: true,
+      routeStationsAsPassing: false,
+    });
+  } else if (passingStops === 0) {
+    stops = enrichStopsWithRouteStations(stops, routeCoords, {
+      promoteUntimed: false,
+      routeStationsAsPassing: true,
+      maxDistDeg: 0.008,
+    });
+  }
+  return { stops, routeCoords };
+}
+
+/** The best 8 stations for a name or code typed in lower case. */
+function searchStations(q) {
+  const matchedStations = [];
+  for (const s of stations) {
+    const code = s.code.toLowerCase();
+    const name = s.name.toLowerCase();
+    if (code === q || code.startsWith(q) || name.includes(q)) {
+      const score =
+        (code === q ? 1000 : code.startsWith(q) ? 500 : name.startsWith(q) ? 300 : 100) +
+        (5 - s.tier) * 40 +
+        Math.min(s.od, 100);
+      matchedStations.push({ ...s, _score: score });
+    }
+  }
+  matchedStations.sort((a, b) => b._score - a._score);
+  return matchedStations.slice(0, 8);
+}
+
+function buildStationPayload(code) {
+  const station = stationByCode.get(code);
+  if (!station) return null;
+
+  const trainNums = Array.from(trainsByStation.get(code) || []);
+  const stopIndex = getScheduleStopIndex().get(code) || new Map();
+  const stationTrains = trainNums
+    .map((n) => trainByNumber.get(n.toUpperCase()))
+    .filter(Boolean)
+    .map((t) => {
+      const isOrig = t.from_code.toUpperCase() === code;
+      const isDest = t.to_code.toUpperCase() === code;
+      const stopRow = stopIndex.get(String(t.number).toUpperCase());
+      // Only list trains that actually halt here (or start/end here). Trains
+      // whose route merely runs past the station are not station services.
+      const haltsHere = isOrig || isDest || Boolean(stopRow && stopRow[6]);
+      if (!haltsHere) return null;
+      const role = isOrig && isDest ? "origin" : isOrig ? "origin" : isDest ? "destination" : "passing";
+      const duration = trainDurationInfo(t);
+      return {
+        number: t.number,
+        name: t.name,
+        type: t.type,
+        zone: t.zone,
+        from_code: t.from_code,
+        from_name: t.from_name,
+        to_code: t.to_code,
+        to_name: t.to_name,
+        departure: t.departure,
+        arrival: t.arrival,
+        duration_h: duration.h,
+        duration_m: duration.m,
+        duration_mins: duration.mins,
+        distance: t.distance,
+        classes: t.classes,
+        return_train: t.return_train,
+        role,
+        is_endpoint: isOrig || isDest,
+      };
+    })
+    .filter(Boolean)
+    .sort((a, b) => Number(b.is_endpoint) - Number(a.is_endpoint) || b.distance - a.distance);
+
+  return {
+    station,
+    train_count: stationTrains.length,
+    trains: stationTrains,
+  };
+}
+
+const ai = createAi({
+  account: process.env.CLOUDFLARE_ACCOUNT_ID,
+  token: process.env.CLOUDFLARE_API_TOKEN,
+  model: process.env.CLOUDFLARE_MODEL || undefined,
+  searchStations,
+  planTrips: ({ from, to, date, directOnly }) =>
+    getJourneyEngine().plan({ from, to, date, departMin: 0, windowMins: 24 * 60, directOnly }),
+  trainInfo: (number) => {
+    const train = trainByNumber.get(number);
+    return train ? { train, stops: trainStops(train).stops } : null;
+  },
+  stationInfo: buildStationPayload,
+});
+
+/** Reads a small JSON body. */
+async function readBody(req, limit = 16 * 1024) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > limit) throw new AiError(413, "That is too long.");
+    chunks.push(chunk);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString("utf8")) || {};
+  } catch {
+    throw new AiError(400, "That request could not be read.");
+  }
+}
+
+async function handleAi(req, res, pathname) {
+  try {
+    if (pathname === "/api/ai") return sendJson(res, 200, { enabled: ai.enabled });
+    if (req.method !== "POST") throw new AiError(405, "Send this as a POST request.");
+    // A page on another site cannot send JSON here without asking first, so it cannot use up the limit.
+    if (!/^application\/json\b/i.test(req.headers["content-type"] || "")) throw new AiError(415, "Send JSON.");
+    const body = await readBody(req);
+    // Behind a host such as Render, every visitor arrives from the host's own address. Render's
+    // network, Cloudflare, sets the first header itself; visitors can write the second one. The
+    // limit for the whole site holds either way.
+    const address = req.headers["cf-connecting-ip"] || req.headers["x-forwarded-for"] || req.socket.remoteAddress;
+    const visitor = String(address || "").split(",")[0].trim();
+    if (pathname === "/api/ai/search") return sendJson(res, 200, await ai.search(body.text, visitor));
+    if (pathname === "/api/ai/chat") return sendJson(res, 200, await ai.chat(body.messages, visitor));
+    throw new AiError(404, "Unknown API endpoint");
+  } catch (err) {
+    if (!(err instanceof AiError)) console.error(err);
+    if (res.headersSent || res.destroyed) return res.destroy();
+    sendJson(res, err instanceof AiError ? err.status : 500, {
+      error: err instanceof AiError ? err.message : "Something went wrong. Please try again.",
+    });
+  }
+}
+
 function handleApi(req, res, parsedUrl) {
   const pathname = parsedUrl.pathname;
 
   if (pathname === "/api/visits") return countVisit(req, res);
+  if (pathname === "/api/ai" || pathname.startsWith("/api/ai/")) return handleAi(req, res, pathname);
 
   if (pathname === "/api/journey") {
     const q = parsedUrl.query || {};
@@ -887,20 +1076,6 @@ function handleApi(req, res, parsedUrl) {
       return sendJson(res, 200, { stations: [], trains: [] });
     }
 
-    const matchedStations = [];
-    for (const s of stations) {
-      const code = s.code.toLowerCase();
-      const name = s.name.toLowerCase();
-      if (code === q || code.startsWith(q) || name.includes(q)) {
-        const score =
-          (code === q ? 1000 : code.startsWith(q) ? 500 : name.startsWith(q) ? 300 : 100) +
-          (5 - s.tier) * 40 +
-          Math.min(s.od, 100);
-        matchedStations.push({ ...s, _score: score });
-      }
-    }
-    matchedStations.sort((a, b) => b._score - a._score);
-
     const matchedTrains = [];
     for (const t of trains) {
       const num = t.number.toLowerCase();
@@ -931,60 +1106,10 @@ function handleApi(req, res, parsedUrl) {
     matchedTrains.sort((a, b) => b._score - a._score);
 
     return sendJson(res, 200, {
-      stations: matchedStations.slice(0, 8),
+      stations: searchStations(q),
       trains: matchedTrains.slice(0, 8),
     });
   }
-
-function buildStationPayload(code) {
-  const station = stationByCode.get(code);
-  if (!station) return null;
-
-  const trainNums = Array.from(trainsByStation.get(code) || []);
-  const stopIndex = getScheduleStopIndex().get(code) || new Map();
-  const stationTrains = trainNums
-    .map((n) => trainByNumber.get(n.toUpperCase()))
-    .filter(Boolean)
-    .map((t) => {
-      const isOrig = t.from_code.toUpperCase() === code;
-      const isDest = t.to_code.toUpperCase() === code;
-      const stopRow = stopIndex.get(String(t.number).toUpperCase());
-      // Only list trains that actually halt here (or start/end here). Trains
-      // whose route merely runs past the station are not station services.
-      const haltsHere = isOrig || isDest || Boolean(stopRow && stopRow[6]);
-      if (!haltsHere) return null;
-      const role = isOrig && isDest ? "origin" : isOrig ? "origin" : isDest ? "destination" : "passing";
-      const duration = trainDurationInfo(t);
-      return {
-        number: t.number,
-        name: t.name,
-        type: t.type,
-        zone: t.zone,
-        from_code: t.from_code,
-        from_name: t.from_name,
-        to_code: t.to_code,
-        to_name: t.to_name,
-        departure: t.departure,
-        arrival: t.arrival,
-        duration_h: duration.h,
-        duration_m: duration.m,
-        duration_mins: duration.mins,
-        distance: t.distance,
-        classes: t.classes,
-        return_train: t.return_train,
-        role,
-        is_endpoint: isOrig || isDest,
-      };
-    })
-    .filter(Boolean)
-    .sort((a, b) => Number(b.is_endpoint) - Number(a.is_endpoint) || b.distance - a.distance);
-
-  return {
-    station,
-    train_count: stationTrains.length,
-    trains: stationTrains,
-  };
-}
 
   if (pathname.startsWith("/api/station/")) {
     const code = decodeURIComponent(pathname.slice("/api/station/".length)).toUpperCase();
@@ -1010,64 +1135,7 @@ function buildStationPayload(code) {
       maybeStartTrainScrape(num);
     }
 
-    const scheduled = schedulesByTrain[num];
-    const routeCoords = expandTrainCoords(train);
-    let stops = [];
-    if (Array.isArray(scheduled) && scheduled.length > 0) {
-      stops = scheduled.map(([code, sname, szone, arr, dep, day, isStop]) => {
-        const st = stationByCode.get(code);
-        const arrInfo = parseScheduleClock(arr);
-        const depInfo = parseScheduleClock(dep);
-        const baseDay = Math.max(1, Number(day) || 1);
-        const arrivalDay = arrInfo
-          ? baseDay + arrInfo.dayOffset
-          : depInfo
-          ? baseDay + depInfo.dayOffset
-          : null;
-        const departureDay = depInfo ? baseDay + depInfo.dayOffset : arrivalDay;
-        return {
-          code,
-          name: st ? st.name : sname || code,
-          zone: st ? st.zone : szone || "",
-          lon: st ? st.lon : null,
-          lat: st ? st.lat : null,
-          arrival: arrInfo ? arrInfo.text : null,
-          departure: depInfo ? depInfo.text : null,
-          day: arrivalDay != null ? arrivalDay : departureDay,
-          arrivalDay,
-          departureDay,
-          is_stop: Boolean(isStop),
-          halt_mins: isStop ? computeHaltMins(arr, dep) : 0,
-          has_station: Boolean(st),
-        };
-      });
-    }
-
-    // Fallback: the timetable is missing, has no usable times, or lists only
-    // its commercial stops without any intermediate/pass-through stations.
-    // Match the stations that actually sit along the route so the details panel
-    // still lists what the train runs through.
-    const timedUsableStops = stops.filter(
-      (st) =>
-        st.is_stop &&
-        st.lon != null &&
-        st.lat != null &&
-        (st.arrival || st.departure)
-    ).length;
-    const passingStops = stops.filter((st) => !st.is_stop).length;
-    if (stops.length < 2 || timedUsableStops < 2) {
-      stops = enrichStopsWithRouteStations(stops, routeCoords, {
-        promoteUntimed: true,
-        routeStationsAsPassing: false,
-      });
-    } else if (passingStops === 0) {
-      stops = enrichStopsWithRouteStations(stops, routeCoords, {
-        promoteUntimed: false,
-        routeStationsAsPassing: true,
-        maxDistDeg: 0.008,
-      });
-    }
-
+    const { stops, routeCoords } = trainStops(train);
     const duration = trainDurationInfo(train);
     return sendJson(res, 200, {
       refreshing: inFlightTrainScrapes.has(num),
@@ -1175,7 +1243,7 @@ function handleRequest(req, res) {
 
   // Map data lives in public/data; everything else is the built app in dist/.
   const baseDir = pathname.startsWith("/data/") ? PUBLIC_DIR : DIST_DIR;
-  if (pathname === "/" || pathname === "/journey" || pathname === "/map") {
+  if (["/", "/journey", "/map", "/enquiry"].includes(pathname)) {
     const html = fs.readFileSync(path.join(DIST_DIR, "index.html"), "utf8");
     return sendText(req, res, "text/html", withPageInfo(html, pageInfo(pathname, parsedUrl.query, stationByCode), SITE_URL));
   }

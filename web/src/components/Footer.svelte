@@ -1,5 +1,6 @@
 <script>
   import { link } from "../lib/router.svelte.js";
+  import { ai } from "../lib/ai.svelte.js";
   import VisitorBoard from "./VisitorBoard.svelte";
 </script>
 
@@ -15,6 +16,7 @@
       <a href="/" use:link>Plan a journey</a>
       <a href="/map" use:link>Network map</a>
       <a href="/map?trains=all" use:link>All trains</a>
+      {#if ai.enabled}<a href="/enquiry" use:link>Enquiry</a>{/if}
     </div>
     <div>
       <h2>Data</h2>

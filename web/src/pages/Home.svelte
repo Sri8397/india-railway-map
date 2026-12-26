@@ -1,5 +1,6 @@
 <script>
   import SearchForm from "../components/SearchForm.svelte";
+  import SayTrip from "../components/SayTrip.svelte";
   import Scene from "../components/Scene.svelte";
   import Footer from "../components/Footer.svelte";
   import { journey, journeyUrl } from "../lib/journey.svelte.js";
@@ -27,6 +28,7 @@
       <h1>Find your train,<br />anywhere in India.</h1>
       <p class="lead">Direct trains and smart connections, ranked by how fast you get there.</p>
       <SearchForm />
+      <SayTrip />
     </div>
     <Scene />
   </section>

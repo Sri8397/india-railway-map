@@ -16,6 +16,11 @@ services:
         value: 0.0.0.0
       - key: TZ
         value: Asia/Kolkata
+      # The AI. Render asks for these once; leave them empty to keep it off.
+      - key: CLOUDFLARE_ACCOUNT_ID
+        sync: false
+      - key: CLOUDFLARE_API_TOKEN
+        sync: false
       # The Turso database that keeps the visitor count.
       - key: TURSO_DATABASE_URL
         sync: false

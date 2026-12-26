@@ -53,6 +53,8 @@ Then open <http://127.0.0.1:3456>. The map and timetables are in the repository,
 | `HOST` | The address to listen on. The default, `127.0.0.1`, is for this computer only; a hosted copy needs `0.0.0.0` |
 | `TIMETABLE_UPDATES=off` | Stops the [background timetable checks](#timetable-updates) |
 | `SITE_URL` | The public address, such as `https://example.com`, for search engines and link previews. Render sets its own |
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | Turn on the [AI](#ai). Without them, its parts of the site stay hidden |
+| `CLOUDFLARE_MODEL` | Another Workers AI model that can call tools. The default is `@cf/google/gemma-4-26b-a4b-it` |
 | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | A [Turso](https://turso.tech) database for the visitor count, in place of a file. Needed on Render, which loses files |
 | `SAVED_DIR` | The folder for what the server saves: timetable updates and, without Turso, the visitor count. The default is `saved` |
 
@@ -62,6 +64,8 @@ Then open <http://127.0.0.1:3456>. The map and timetables are in the repository,
 | --- | --- |
 | **Journeys** | Direct trains and trips with one or two changes, ranked by total time |
 | **Travel date** | Only trains that run that day, or search any day |
+| **Say it your way** | Type a trip as a sentence, such as "kal Pune se Nagpur, direct only", in English, Hindi or Hinglish |
+| **Enquiry** | Ask about trains, stops and times in a chat |
 | **Changes** | At least 40 minutes between trains |
 | **Nearby stations** | Also looks at well-served stations within 25 km, and shows the distance |
 | **Tickets** | Links to ixigo, ConfirmTkt and IRCTC. RailScanner sells no tickets and shows no fares |
@@ -107,6 +111,14 @@ While the server runs, it checks timetables and running days on ConfirmTkt in th
 
 Searches always use the saved data. The page for a chosen trip checks that trip's trains and says when a time has changed.
 
+### AI
+
+The sentence search and the Enquiry page use a model on [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/). The model only understands words. [`ai.js`](lib/ai.js) looks up every train, stop and time in RailScanner's own data, and rejects an answer with a train number or time that no lookup returned. Answers can still be wrong.
+
+To turn it on, put your Cloudflare account ID and a Workers AI token in a `.env` file, which Git ignores, or in your host's settings. The token stays on the server. What visitors type is sent to Cloudflare.
+
+Cloudflare's free plan gives 10,000 units ("neurons") a day. The server stops at 9,000, and each visitor gets 8 questions a minute and 60 a day. These counts start again when the server restarts. The journey search never needs the AI.
+
 ## Build
 
 `npm start` builds the front end, compresses the map data and starts the server. To only build into `dist/`, run `npm run build`.
@@ -116,6 +128,7 @@ These checks need no network:
 ```sh
 node scripts/test_connection_scan.js
 node scripts/test_timetable_updater.js
+node scripts/test_ai.js
 node scripts/test_visits.js
 python3 scripts/test_timetable_update.py
 ```
@@ -126,7 +139,7 @@ python3 scripts/test_timetable_update.py
 | Path | Contents |
 | --- | --- |
 | `server.js` | The API and file server |
-| `lib` | Journey search and timetable updates |
+| `lib` | Journey search, timetable updates and the AI |
 | `web` | The Svelte front end |
 | `public/data` | Tracks, stations and borders for the map |
 | `server_data` | Stations, trains and schedules for searches |
