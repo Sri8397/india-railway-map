@@ -16,6 +16,11 @@ services:
         value: 0.0.0.0
       - key: TZ
         value: Asia/Kolkata
+      # The Turso database that keeps the visitor count.
+      - key: TURSO_DATABASE_URL
+        sync: false
+      - key: TURSO_AUTH_TOKEN
+        sync: false
       # Nothing is kept when a free server sleeps, so weekly checks are no use there.
       - key: TIMETABLE_UPDATES
         value: "off"

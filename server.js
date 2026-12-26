@@ -4,6 +4,7 @@ const path = require("path");
 const url = require("url");
 const { execFile } = require("child_process");
 const { JourneyEngine } = require("./lib/journey");
+const { createVisits } = require("./lib/visits");
 const { pack, unpack, PackedLines } = require("./lib/packed-lines");
 const { pageInfo, withPageInfo, sitemap, robots } = require("./lib/page-info");
 const { dueTrains, startTimetableUpdater } = require("./lib/timetable-updater");
@@ -798,26 +799,25 @@ function serveFile(req, res, filePath) {
 
 // Unique visitors are counted as browsers: a cookie marks one already counted,
 // so only the total is stored, nothing about who visited.
-const VISITS_PATH = path.join(SAVED_DIR, "visits.json");
+const visits = createVisits({
+  url: process.env.TURSO_DATABASE_URL,
+  token: process.env.TURSO_AUTH_TOKEN,
+  file: path.join(SAVED_DIR, "visits.json"),
+});
 
-function countVisit(req, res) {
-  let visitors = 0;
+async function countVisit(req, res) {
   try {
-    visitors = JSON.parse(fs.readFileSync(VISITS_PATH, "utf8")).visitors || 0;
-  } catch (err) {
-    // No file yet means nobody has been counted. A damaged one must not be overwritten.
-    if (err.code !== "ENOENT") throw err;
-  }
-  if (req.method === "POST") {
-    if (!/(^|;\s*)rs_seen=1(;|$)/.test(req.headers.cookie || "")) {
-      visitors += 1;
-      fs.writeFileSync(`${VISITS_PATH}.tmp`, JSON.stringify({ visitors }));
-      fs.renameSync(`${VISITS_PATH}.tmp`, VISITS_PATH);
-    }
+    const counted = (req.headers.cookie || "").split(/;\s*/).includes(`${visits.cookie}=1`);
+    const visitors = req.method === "POST" && !counted ? await visits.add() : await visits.read();
     // Renewed on every visit, so a returning browser stays counted once.
-    res.setHeader("Set-Cookie", "rs_seen=1; Max-Age=34560000; Path=/; SameSite=Lax; HttpOnly");
+    if (req.method === "POST") {
+      res.setHeader("Set-Cookie", `${visits.cookie}=1; Max-Age=34560000; Path=/; SameSite=Lax; HttpOnly`);
+    }
+    sendJson(res, 200, { visitors });
+  } catch (err) {
+    console.error("Visitor count failed:", err.message);
+    sendJson(res, 503, { error: "The visitor count is not available." });
   }
-  sendJson(res, 200, { visitors });
 }
 
 function handleApi(req, res, parsedUrl) {

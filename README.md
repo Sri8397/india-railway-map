@@ -53,7 +53,8 @@ Then open <http://127.0.0.1:3456>. The map and timetables are in the repository,
 | `HOST` | The address to listen on. The default, `127.0.0.1`, is for this computer only; a hosted copy needs `0.0.0.0` |
 | `TIMETABLE_UPDATES=off` | Stops the [background timetable checks](#timetable-updates) |
 | `SITE_URL` | The public address, such as `https://example.com`, for search engines and link previews. Render sets its own |
-| `SAVED_DIR` | The folder for what the server saves: timetable updates and the visitor count. The default is `saved` |
+| `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | A [Turso](https://turso.tech) database for the visitor count, in place of a file. Needed on Render, which loses files |
+| `SAVED_DIR` | The folder for what the server saves: timetable updates and, without Turso, the visitor count. The default is `saved` |
 
 ## Features
 
@@ -115,6 +116,7 @@ These checks need no network:
 ```sh
 node scripts/test_connection_scan.js
 node scripts/test_timetable_updater.js
+node scripts/test_visits.js
 python3 scripts/test_timetable_update.py
 ```
 
@@ -149,7 +151,7 @@ python3 scripts/test_timetable_update.py
 The free plan has limits:
 
 - The site sleeps after 15 minutes without visitors, and takes about a minute to wake up.
-- Whatever the server saved is lost when it sleeps, so the visitor count starts again and timetable checks are off.
+- Whatever the server saved is lost when it sleeps, so timetable checks are off, and the visitor count needs a free [Turso](https://turso.tech) database: put its URL and a token in the settings above.
 
 On a server with a permanent disk, set `SAVED_DIR` to a folder on that disk and leave timetable checks on. The server needs 512 MB of memory if you start it with `node --max-old-space-size=256 server.js`.
 
