@@ -1,5 +1,4 @@
 "use strict";
-/** Checks the visitor count in a file and in a stand-in for Turso. Uses no network beyond this computer. */
 const assert = require("node:assert");
 const fs = require("node:fs");
 const http = require("node:http");
@@ -8,7 +7,6 @@ const path = require("node:path");
 const { DatabaseSync } = require("node:sqlite");
 const { createVisits } = require("../lib/visits");
 
-/** Just enough of Turso's /v2/pipeline, on real SQLite. */
 function fakeTurso(token) {
   const sqlite = new DatabaseSync(":memory:");
   return http.createServer(async (req, res) => {
@@ -40,7 +38,6 @@ function fakeTurso(token) {
       assert.strictEqual(await visits.read(), 0);
       assert.strictEqual(await visits.add(), 1);
       await Promise.all(Array.from({ length: 20 }, () => visits.add()));
-      // A new copy is what a restarted server has.
       assert.strictEqual(await createVisits(settings).read(), 21);
     }
     assert.notStrictEqual(createVisits({ file }).cookie, createVisits({ url, file }).cookie);

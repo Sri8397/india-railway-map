@@ -20,7 +20,6 @@
     busy = true;
     try {
       const trip = await readTrip(text);
-      // Someone who has already moved to another page stays there.
       if (input?.isConnected) navigate(journeyUrl(trip));
     } catch (err) {
       error = err.message;

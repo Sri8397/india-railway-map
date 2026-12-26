@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Snap all station-to-station train route segments onto real curved OpenStreetMap railway tracks."""
 
 import heapq
 import json
@@ -62,17 +61,15 @@ def build_osm_graph():
                 raw_adj[u][v] = d
                 raw_adj[v][u] = d
 
-    # Spatial grid (0.02 deg) over raw OSM vertices for precise station snapping
     grid = defaultdict(list)
     for u in raw_adj:
         grid[(int(u[0] * 50), int(u[1] * 50))].append(u)
 
-    # Lightly stitch tiny (<25m) endpoint gaps at switches/crossings
     dead_ends = [u for u, nbrs in raw_adj.items() if len(nbrs) == 1]
     for u in dead_ends:
         gx, gy = int(u[0] * 50), int(u[1] * 50)
         best_v = None
-        best_d = 0.00028  # ~30m
+        best_d = 0.00028
         existing = raw_adj[u]
         for dx in (-1, 0, 1):
             for dy in (-1, 0, 1):
@@ -176,7 +173,6 @@ def main():
         except Exception:
             existing_cache = {}
 
-    # Collect unique point-to-point segments (including coarse >500m segments in VB/VBS)
     unique_pairs = {}
     for t in trains:
         is_vb = t.get("type") in ("VB", "VBS")
@@ -193,9 +189,6 @@ def main():
             if k not in existing_cache:
                 unique_pairs[k] = p_ab
 
-    # Scraped/live trains often only have station coordinates.  Snap their
-    # consecutive station pairs too, otherwise the client draws long straight
-    # lines between stops.
     scraped_path = os.path.join(ROOT, os.environ.get("SAVED_DIR") or "saved", "scraped_trains.json")
     if os.path.exists(scraped_path):
         scraped = json.load(open(scraped_path, "r", encoding="utf-8"))
@@ -215,7 +208,6 @@ def main():
                 if k not in existing_cache:
                     unique_pairs[k] = p_ab
 
-    # Also ensure route_corridors edges are snapped
     for feat in corridors.get("features", []):
         if feat.get("properties", {}).get("tier") == "vb":
             continue
@@ -250,7 +242,6 @@ def main():
         with open(seg_cache_path, "w", encoding="utf-8") as f:
             json.dump(existing_cache, f, separators=(",", ":"))
 
-    # Upgrade route_corridors.geojson to curved OSM geometry
     upgraded_corridors = 0
     for feat in corridors.get("features", []):
         if feat.get("properties", {}).get("tier") == "vb":

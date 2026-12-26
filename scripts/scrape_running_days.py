@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""Populate running-day information for trains from ConfirmTkt schedule pages.
-
-Usage:
-  python3 scripts/scrape_running_days.py --limit 20
-  python3 scripts/scrape_running_days.py
-"""
 import argparse
 import json
 import os
@@ -57,7 +51,6 @@ def main():
         except Exception:
             cache = {}
 
-    # Seed from the Vande Bharat timetable source, which already includes days.
     if os.path.exists(IVB_PATH):
         try:
             ivb = json.load(open(IVB_PATH, encoding="utf-8")).get("trains", {})

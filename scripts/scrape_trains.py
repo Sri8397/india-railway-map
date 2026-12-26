@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""Polite live timetable scraper for Indian Railways using public eRail & ConfirmTkt pages.
-
-Usage:
-  python3 scripts/scrape_trains.py --station SVDK
-  python3 scripts/scrape_trains.py --trains 12445 12446 14609 20433
-"""
 
 import argparse
 import fcntl
@@ -22,7 +16,6 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, "raw_data")
 SERVER_DATA = os.path.join(ROOT, "server_data")
-# Everything the running server saves; server.js reads the same setting.
 SAVED_DIR = os.path.join(ROOT, os.environ.get("SAVED_DIR") or "saved")
 SCRAPED_PATH = os.path.join(SAVED_DIR, "scraped_trains.json")
 STATION_CACHE_PATH = os.path.join(SAVED_DIR, "station_scrape_cache.json")
@@ -40,7 +33,6 @@ HEADERS = {"User-Agent": "timetable-updater/1.0", "Accept-Language": "en-US,en;q
 
 
 def verified_context():
-    """TLS that checks who we are talking to, also on Pythons without a CA list."""
     ctx = ssl.create_default_context()
     if not ctx.cert_store_stats()["x509_ca"]:
         try:
@@ -128,7 +120,6 @@ def discover_trains_for_station(code, station_lookup):
     hubs = ["NDLS", "HWH", "CSMT", "MAS", "SBC", "ADI", "JAT", "LKO", "PNBE", "BZA"]
 
     if target:
-        # Pick 8 closest busy stations so regional/terminating trains are also discovered
         candidates = [
             s for s in station_lookup.values()
             if s.get("code") and s["code"] != code and (s.get("od", 0) >= 2 or s.get("pass", 0) >= 10)
@@ -192,14 +183,11 @@ def parse_hhmm(s):
 
 
 def problem_with(record):
-    """Why a timetable can't be trusted, or None. A bad one never replaces a saved one."""
     prev = None
     for i, stop in enumerate(record["stops"]):
         times = [t for t in (stop["arr"], stop["dep"]) if t]
         if not times or not all(CLOCK_RE.match(t) for t in times):
             return "a stop has no usable time"
-        # The day is that of the departure, so an arrival late in the evening
-        # before a halt over midnight belongs to the day before.
         base = (stop["day"] - 1) * 1440
         dep = base + parse_hhmm(times[-1])
         arr = base + parse_hhmm(times[0])
@@ -217,14 +205,12 @@ def scrape_confirmtkt_schedule(number, hint=None):
 
 
 def parse_schedule(raw, number, hint=None):
-    """Read a schedule page, or return None when it isn't this train's timetable."""
     h1_m = re.search(r"<h1[^>]*>(.*?)</h1>", raw, re.S)
     name = (hint or {}).get("name") or f"Train {number}"
     if h1_m:
         h1_txt = " ".join(htmllib.unescape(re.sub(r"<[^>]+>", " ", h1_m.group(1))).split())
         if not re.match(rf"^{re.escape(str(number))}\b", h1_txt):
             return None
-        # e.g. "12445 Uttar S Kranti: Train Route & Timetable"
         m_name = re.match(rf"^{re.escape(str(number))}\s+(.+?)(?::|\s+Train Route|$)", h1_txt, re.I)
         if m_name:
             name = m_name.group(1).strip()
@@ -239,7 +225,6 @@ def parse_schedule(raw, number, hint=None):
         ]
         if len(cells) < 7 or not cells[0].isdigit():
             continue
-        # cells[1] e.g. "Shri Mata Vaishno Devi Katra - SVDK"
         st_parts = cells[1].rsplit(" - ", 1)
         if len(st_parts) != 2:
             continue
@@ -302,7 +287,6 @@ def parse_schedule(raw, number, hint=None):
 
 
 def merge_into(path, records):
-    """Atomically merge records into a JSON file, whoever else is saving to it."""
     if not records:
         return
     os.makedirs(SAVED_DIR, exist_ok=True)
@@ -310,7 +294,6 @@ def merge_into(path, records):
         fcntl.flock(lock, fcntl.LOCK_EX)
         current = {}
         if os.path.exists(path):
-            # An unreadable file stops the save: better than replacing it all.
             with open(path, encoding="utf-8") as f:
                 current = json.load(f)
         current.update(records)
@@ -321,11 +304,6 @@ def merge_into(path, records):
 
 
 def update_batch(numbers, delay):
-    """Update trains one at a time, pausing between requests.
-
-    Stops early when the site turns us away or stops answering. Trains that
-    could not be updated keep their saved timetable.
-    """
     records, failed, stopped, in_a_row = {}, {}, None, 0
     for i, number in enumerate(numbers):
         if i:

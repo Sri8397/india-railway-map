@@ -1,10 +1,5 @@
 "use strict";
 
-/**
- * Makes a Brotli copy of the map data and the built code, in dist/compressed.
- * A visit to the map then downloads about 4 MB in place of 35 MB.
- */
-
 const fs = require("fs");
 const path = require("path");
 const zlib = require("zlib");

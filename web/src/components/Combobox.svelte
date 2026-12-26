@@ -1,8 +1,4 @@
 <script>
-  /**
-   * A text box with suggestions. `load(query)` returns
-   * [{ label, items: [{ key, main, sub, code, data }] }].
-   */
   let { id, value = $bindable(""), placeholder = "", load, onpick, onedit, onsubmit, input = $bindable(), label } = $props();
 
   let groups = $state.raw([]);

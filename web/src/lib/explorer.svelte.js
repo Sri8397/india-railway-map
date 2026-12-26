@@ -2,11 +2,11 @@ export const SERVICE_GROUPS = ["vb", "premium", "superfast", "express", "passeng
 export const INFRA_GROUPS = ["base", "freight", "suburban", "narrow", "construction", "bypass"];
 
 export const explorer = $state({
-  views: [], // history of side-panel views; the last one is on screen
-  fullColor: false, // give every line type its own colour
+  views: [],
+  fullColor: false,
   groups: Object.fromEntries([...SERVICE_GROUPS, ...INFRA_GROUPS].map((g) => [g, true])),
   zone: "ALL",
-  train: null, // { number, name, geojson, stops, visible }
+  train: null,
 });
 
 export const currentView = () => explorer.views.at(-1) ?? null;

@@ -1,4 +1,3 @@
-// One colour per leg of a trip. Night swaps the blues for signal yellows.
 const DAY_LEGS = ["#2438c9", "#7c8df0", "#141a46"];
 const NIGHT_LEGS = ["#f2bd1d", "#ffe7a3", "#c8890c"];
 export const legColors = (dark) => (dark ? NIGHT_LEGS : DAY_LEGS);
@@ -37,14 +36,12 @@ export function clockMins(value) {
   return Number.isNaN(h) || Number.isNaN(m) ? 99999 : h * 60 + m;
 }
 
-/** "23:10:00+1" -> { time: "23:10", day: 1 } */
 export function splitTime(value) {
   if (!value) return { time: "--:--", day: 0 };
   const match = /^(\d{1,2}:\d{2})(?::\d{2})?(?:\+(\d+))?/.exec(String(value));
   return match ? { time: match[1], day: Number(match[2] || 0) } : { time: String(value).slice(0, 5), day: 0 };
 }
 
-/** ["Mon", "Wed"] -> "Only Mon, Wed"; six days -> "Not on Tue" */
 export function daysLabel(days) {
   const off = WEEK.filter((d) => !days.includes(d));
   return off.length <= 2 ? `Not on ${off.join(", ")}` : `Only ${WEEK.filter((d) => days.includes(d)).join(", ")}`;
@@ -80,11 +77,6 @@ export const ZONES = [
   ["SECR", "South East Central"], ["SWR", "South Western"], ["WCR", "West Central"], ["KR", "Konkan"],
 ];
 
-/**
- * Where to buy a ticket for one train. ixigo and ConfirmTkt take the trip in
- * the address; IRCTC has no such link, so it opens on its search form.
- * Trips with a change get IRCTC only, where the two tickets can be linked.
- */
 export function bookingLinks(from, to, date, changing = false) {
   const [y, m, d] = date.split("-");
   const a = encodeURIComponent(from);
@@ -98,6 +90,5 @@ export function bookingLinks(from, to, date, changing = false) {
   ];
 }
 
-/** Trains whose saved times are over a month old, or were never checked. */
 export const uncheckedTrains = (option) =>
   option.legs.map((l) => l.train).filter((t) => !t.checkedAt || Date.now() / 1000 - t.checkedAt > 30 * 86400);

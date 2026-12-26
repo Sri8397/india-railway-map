@@ -1,5 +1,4 @@
 "use strict";
-/** Checks which trains the updater picks and how it backs off. Uses no network. */
 const assert = require("node:assert");
 const { dueTrains, startTimetableUpdater } = require("../lib/timetable-updater");
 

@@ -5,7 +5,6 @@
   import { link } from "../lib/router.svelte.js";
 
   let { option, selected = false, fastest = false, onselect, onmap, ontrain, onstation } = $props();
-  // Select opens this trip's own page, which reloads the same search.
   const bookUrl = $derived(
     journey.from && journey.to
       ? `${journeyUrl({ from: journey.from.code, to: journey.to.code, date: journey.date, directOnly: journey.directOnly })}&book=${encodeURIComponent(option.id)}`
@@ -14,7 +13,6 @@
   const first = $derived(option.legs[0].board);
   const last = $derived(option.legs.at(-1).alight);
   const unchecked = $derived(uncheckedTrains(option));
-  // Ends of the trip that use a station near the searched one.
   const nearby = $derived(
     [
       ["Departs", first, journey.results?.from.code],

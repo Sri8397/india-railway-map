@@ -12,10 +12,6 @@ export async function findStation(code) {
   return data.stations.find((s) => String(s.code).toUpperCase() === code.toUpperCase()) || null;
 }
 
-/**
- * Loads a station or train, then keeps polling while the server says it is
- * still refreshing the timetable. Returns a function that stops it.
- */
 export function watch(url, onData, onError) {
   let stopped = false;
   let timer;

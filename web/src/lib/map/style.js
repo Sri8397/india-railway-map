@@ -1,7 +1,5 @@
 import { legColors } from "../format.js";
 
-// Rail line colours. "calm" is the default: one blue-grey family where darker
-// and thicker means faster trains. "full" gives every line type its own colour.
 const CALM = {
   vb: "#34407f", premium: "#5f6ba3", superfast: "#8792b5", express: "#a6afc8", passenger: "#bcc3d5",
   base: "#c3c9d8", freight: "#747e9f", suburban: "#8f9bb8", narrow: "#8792b5", construction: "#a6afc8", bypass: "#b4bac9",
@@ -22,7 +20,6 @@ const legPaint = (dark) => {
   return ["match", ["get", "leg"], 1, second, 2, third, first];
 };
 
-/** Every theme-dependent paint value, as [layer, property, value]. */
 export function themePaint({ dark = false, fullColor = false } = {}) {
   const line = lineColors({ dark, fullColor });
   const casing = dark ? "#0a0a0a" : "#ffffff";
@@ -52,8 +49,6 @@ export function themePaint({ dark = false, fullColor = false } = {}) {
 
 const CASINGS = ["osm-rail-casing", "osm-rail-patch-casing", "trunk-rail-casing", "corridor-vb-casing", "corridor-premium-casing", "special-freight-casing", "special-construction-casing"];
 
-// MapLibre sources and layers for the atlas. Colours set by themePaint are
-// filled in at the end of this file.
 export const mapStyle = {
     version: 8,
     glyphs: "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf",
@@ -227,8 +222,6 @@ export const mapStyle = {
           "line-opacity": 0.85,
         },
       },
-      // Manually patched stretches missing from the base OSM extract, drawn with
-      // the same styling as the Broad Gauge track layers.
       {
         id: "osm-rail-patch-casing",
         type: "line",
@@ -257,7 +250,6 @@ export const mapStyle = {
           "line-opacity": 0.85,
         },
       },
-      // Categorized Passenger & Service Corridors
       {
         id: "corridor-passenger",
         maxzoom: 5.6,
@@ -340,7 +332,6 @@ export const mapStyle = {
           "line-width": ["interpolate", ["linear"], ["zoom"], 4, 2.3, 8, 3.5, 12, 4.6],
         },
       },
-      // Special Infrastructure Lines (Bypass, Suburban, Narrow/Heritage, Freight, Proposed/Under-Construction)
       {
         id: "special-bypass",
         type: "line",

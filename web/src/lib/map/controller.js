@@ -30,9 +30,8 @@ const GROUP_LAYERS = {
 
 const STATION_LAYERS = ["selected-stops-dots", "stations-major-outer", "stations-major-inner", "stations-tier3", "stations-tier4", "stations-labels"];
 const NETWORK_LAYERS = Object.values(GROUP_LAYERS).flat();
-const FADE = 0.25; // how much of the network stays visible behind a chosen route
+const FADE = 0.25;
 
-/** Scales a line-opacity value: a number, or a zoom interpolation of numbers. */
 const scaleOpacity = (value = 1, by) =>
   Array.isArray(value) ? value.map((v, i) => (i > 3 && i % 2 === 0 ? v * by : v)) : value * by;
 
@@ -66,7 +65,6 @@ function trimToLeg(coords, board, alight) {
   return b > a ? coords.slice(a, b + 1) : coords;
 }
 
-/** Route lines and endpoint dots for one journey option. */
 export async function journeyGeometry(option) {
   const data = await Promise.all(option.legs.map((leg) => trainData(leg.train.number)));
   const lines = [];
@@ -101,10 +99,6 @@ export function boundsOf(coords) {
   return coords.reduce((b, c) => b.extend(c), new maplibregl.LngLatBounds(coords[0], coords[0]));
 }
 
-/**
- * The atlas: owns the MapLibre map. Svelte decides what to show and calls
- * in here.
- */
 export function createAtlas({ container, hoverPill, onStation }) {
   const map = new maplibregl.Map({
     container,
@@ -176,7 +170,6 @@ export function createAtlas({ container, hoverPill, onStation }) {
     });
   }
 
-  // The network steps back while a train or journey is drawn on top of it.
   const drawn = { train: false, journey: false };
   function setDrawn(what, on) {
     drawn[what] = on;
@@ -207,19 +200,16 @@ export function createAtlas({ container, hoverPill, onStation }) {
     });
   }
 
-  // Room to leave around the toolbar and the side panel or bottom sheet (see app.css).
   function cameraPadding() {
     const { clientWidth: w, clientHeight: h } = map.getContainer();
     if (window.innerWidth <= 576) return { top: 80, bottom: Math.round(h * 0.62) + 10, left: 24, right: 24 };
     const edge = h < 500 ? 24 : 60;
     if (w > 896) return { top: edge, bottom: edge, left: 360, right: 500 };
-    // The toolbar covers the top of the narrow strip left beside the panel.
     const tools = map.getContainer().parentElement.querySelector(".tools");
     const top = Math.round(Math.min((tools?.offsetHeight ?? 0) + 16, h * 0.5));
     return { top, bottom: edge, left: 24, right: Math.round(Math.min(357, w * 0.52)) + 24 };
   }
 
-  // Camera moves wait for the first load: moving earlier can leave the map blank.
   function fit(bounds, { maxZoom = 8.5 } = {}) {
     if (!bounds) return;
     if (!loaded) return queue.push(() => fit(bounds, { maxZoom }));

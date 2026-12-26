@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""Build a fallback station-to-station link network from the timetable.
-
-OpenStreetMap railway coverage has gaps.  Every consecutive pair of scheduled
-stops is a real rail link, so drawing those pairs underneath the OSM layer keeps
-the atlas visually connected wherever a track is missing.
-"""
 import json
 import math
 import os

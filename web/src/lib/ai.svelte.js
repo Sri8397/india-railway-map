@@ -1,10 +1,9 @@
 import { getJson, findStation } from "./api.js";
 
-/** The AI is off until the server says it has been set up. */
 export const ai = $state({ enabled: false, ready: false });
 
 export const enquiry = $state({
-  messages: [], // { role: "user" | "assistant", text, links }
+  messages: [],
   draft: "",
   busy: false,
   error: "",
@@ -17,12 +16,10 @@ export async function checkAi() {
   try {
     ai.enabled = (await getJson("/api/ai")).enabled;
   } catch {
-    // Without the AI, the site works as it always has.
   }
   ai.ready = true;
 }
 
-/** Reads a trip written in the visitor's own words: { from, to, date, directOnly }. */
 export const readTrip = (text) => post("/api/ai/search", { text });
 
 let conversation = 0;
@@ -40,7 +37,6 @@ export async function askEnquiry(text) {
     if (id === conversation) enquiry.messages.push({ role: "assistant", text: reply, links: named });
   } catch (err) {
     if (id !== conversation) return;
-    // Give the question back, so that nobody has to type it twice.
     enquiry.messages.pop();
     Object.assign(enquiry, { error: err.message, draft: question });
   } finally {

@@ -4,14 +4,14 @@ import { clockMins } from "./format.js";
 export const journey = $state({
   from: null,
   to: null,
-  date: "", // empty means any day
+  date: "",
   directOnly: false,
   results: null,
   selectedId: null,
-  filter: "all", // all | direct | one | two
-  sort: "fastest", // fastest | earliest | fewest
+  filter: "all",
+  sort: "fastest",
   timeWindow: "all",
-  nearby: true, // show trips that use a station close to the searched one
+  nearby: true,
   loading: false,
   error: "",
 });
@@ -22,10 +22,8 @@ export const journeyUrl = ({ from, to, date, directOnly }) =>
 let requestId = 0;
 let loadedKey = "";
 
-/** Makes the next load ask the server again, even for the same search. */
 export const forgetResults = () => (loadedKey = "");
 
-/** Loads the journey described by a /journey query string. */
 export async function loadJourney(query) {
   const params = new URLSearchParams(query);
   const fromCode = params.get("from");
@@ -70,7 +68,6 @@ const WINDOWS = {
 
 export const usesNearby = (o) => Boolean(o.legs[0].board.awayKm || o.legs.at(-1).alight.awayKm);
 
-/** Every trip the "Nearby stations" box allows, before the other filters. */
 export const allowedOptions = () =>
   (journey.results?.options ?? []).filter((o) => journey.nearby || !usesNearby(o));
 
@@ -90,17 +87,12 @@ export function visibleOptions() {
 
 export const fastestOf = (list) => list.reduce((best, o) => (!best || o.durationMins < best.durationMins ? o : best), null);
 
-/**
- * The trip a Book link points to.  On another date the same trains can have a
- * different wait, so without an exact match take the same trains and departure.
- */
 export function findTrip(id) {
   const options = journey.results?.options ?? [];
   const service = (value) => String(value).split("|").slice(0, 3).join("|");
   return options.find((o) => o.id === id) ?? options.find((o) => service(o.id) === service(id));
 }
 
-/** The selected journey, falling back to the first one the filters allow. */
 export function selectedOption(list = visibleOptions()) {
   return list.find((o) => o.id === journey.selectedId) ?? list[0] ?? null;
 }

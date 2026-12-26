@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Prepare compact, web-ready GeoJSON and search data for the India Railway Map app."""
 
 import heapq
 import json
@@ -17,7 +16,6 @@ SERVER_DATA = os.path.join(ROOT, "server_data")
 os.makedirs(OUT, exist_ok=True)
 os.makedirs(SERVER_DATA, exist_ok=True)
 
-# 1. Copy railways.pmtiles if not already copied
 pmtiles_src = os.path.join(RAW, "railways.pmtiles")
 pmtiles_dst = os.path.join(OUT, "railways.pmtiles")
 if os.path.exists(pmtiles_src) and not os.path.exists(pmtiles_dst):
@@ -94,14 +92,12 @@ def hhmm_to_mins(s):
         return None
     try:
         h, m = s.split(":")[:2]
-        # Overnight timetables sometimes use "03:05+1" rather than a day column.
         m = str(m).split("+")[0]
         return int(h) * 60 + int(m)
     except Exception:
         return None
 
 
-# 2. Prepare India states with pastel palette inspired by the reference map
 STATE_PALETTE = {
     "Jammu and Kashmir": "#eef1f5",
     "Himachal Pradesh": "#baf2fc",
@@ -148,7 +144,6 @@ for feat in states["features"]:
     name = feat["properties"].get("NAME_1", "Unknown")
     geom = feat["geometry"]
     coords = round_coords(geom["coordinates"], 4)
-    # Lightly thin huge rings (>500 pts) for smooth initial load while keeping crisp shapes
     if geom["type"] == "Polygon":
         coords = [simplify_ring(r, 2 if len(r) > 400 else 1) for r in coords]
     elif geom["type"] == "MultiPolygon":
@@ -180,7 +175,6 @@ for feat in clean_states["features"]:
         ys = [pt[1] for pt in pts]
         state_polys.append((feat["properties"]["name"], (min(xs), min(ys), max(xs), max(ys)), g["type"], g["coordinates"]))
 
-# 3. Prepare Neighboring Countries
 NEIGHBORS = {
     "Pakistan", "China", "Nepal", "Bhutan", "Bangladesh",
     "Myanmar", "Sri Lanka", "Afghanistan", "Maldives", "Thailand",
@@ -210,14 +204,12 @@ for feat in countries["features"]:
 with open(os.path.join(OUT, "neighbors.geojson"), "w", encoding="utf-8") as f:
     json.dump(clean_neighbors, f, separators=(",", ":"))
 
-# 4. Process trains.json + stations.json + 2026 Vande Bharat (raw_data/ivb)
 with open(os.path.join(RAW, "trains.json"), "r", encoding="utf-8") as f:
     trains_raw = json.load(f)
 
 with open(os.path.join(RAW, "stations.json"), "r", encoding="utf-8") as f:
     stations_raw = json.load(f)
 
-# Pre-collect known geographical zones per station from DataMeet stations.json
 known_zone_coords = []
 station_coords_lookup = {}
 station_meta_lookup = {}
@@ -252,13 +244,11 @@ def nearest_geo_zone(lon, lat):
     return best[2]
 
 
-# Station coordinate overrides for approximate upstream entries (lon, lat on actual OSM station track)
 STATION_COORD_OVERRIDES = {
-    "REAI": (74.8781, 33.0883),  # Reasi station yard on Katra-Banihal Rail Link (IVB had town center 33.08, 74.84)
+    "REAI": (74.8781, 33.0883),
 }
 IVB_SHAPE_POINT_REMAPS = {}
 
-# Load 2026 Vande Bharat dataset (SyaamantakDas/IVB) if present
 ivb_dir = os.path.join(RAW, "ivb")
 ivb_stations = {}
 ivb_routes = {}
@@ -294,7 +284,6 @@ if os.path.isdir(ivb_dir):
                 "address": f"{sname}, {istate}" if istate else sname,
             }
 
-# Count origin/dest + intermediate coordinate hits
 orig_dest_counts = Counter()
 coord_hits = Counter()
 station_trains = defaultdict(list)
@@ -344,7 +333,6 @@ for feat in trains_raw["features"]:
         "coords": rounded,
     })
 
-# Merge all 2026 Vande Bharat trains
 ivb_schedules = {}
 for num, tinfo in ivb_timetables.items():
     num = str(num).strip()
@@ -368,7 +356,6 @@ for num, tinfo in ivb_timetables.items():
     if not tzone and fc in station_coords_lookup:
         tzone = nearest_geo_zone(*station_coords_lookup[fc])
 
-    # Build curved OSM route polyline from IVB shapes.json
     route_coords = []
     for a, b in zip(stop_codes, stop_codes[1:]):
         seg = None
@@ -391,7 +378,6 @@ for num, tinfo in ivb_timetables.items():
     if len(route_coords) < 2:
         continue
 
-    # Compute departure, arrival, and running duration across stops
     dep_first = (times[stop_codes[0]][1] or times[stop_codes[0]][0] or "")
     arr_last = (times[stop_codes[-1]][0] or times[stop_codes[-1]][1] or "")
     total_mins = 0
@@ -424,7 +410,6 @@ for num, tinfo in ivb_timetables.items():
         smeta = station_meta_lookup.get(scode, {})
         sched_entries.append([scode, smeta.get("name", scode), smeta.get("zone", ""), arr_str, dep_str, day_counter, 1])
 
-        # Link this Vande Bharat to every scheduled stop
         if scode not in (fc, tc):
             station_trains[scode].append(num)
 
@@ -461,7 +446,6 @@ for num, tinfo in ivb_timetables.items():
     })
     ivb_schedules[num] = sched_entries
 
-# Merge live-scraped trains from saved/scraped_trains.json (updates old routes & adds newer trains)
 def same_endpoint(a, b):
     if a == b:
         return True
@@ -478,7 +462,6 @@ if os.path.exists(scraped_path):
         num = str(num).strip()
         if not num or "slip" in num.lower():
             continue
-        # Keep IVB Vande Bharat shapes intact if already added from ivb_timetables
         existing_t = trains_by_num.get(num)
         if existing_t and existing_t.get("type") in ("VB", "VBS"):
             continue
@@ -497,8 +480,6 @@ if os.path.exists(scraped_path):
                 if not route_coords or route_coords[-1] != pt:
                     route_coords.append(pt)
 
-        # Preserve existing curved geometry if the endpoints are the same
-        # station, even when a station code changed (e.g. BCT -> MMCT).
         if (
             existing_t
             and same_endpoint(existing_t.get("from_code"), fc)
@@ -611,8 +592,7 @@ def _rdp_simplify(pts, eps=0.00025):
 
 
 def route_trains_on_osm(trains_list, railways_geojson):
-    """Snap and route straight train chords onto the actual OSM rail network."""
-    raw_adj = defaultdict(dict)  # node -> {nbr: penalty_mult}
+    raw_adj = defaultdict(dict)
     for feat in railways_geojson["features"]:
         p = feat.get("properties") or {}
         if p.get("railway") != "rail":
@@ -693,7 +673,6 @@ def route_trains_on_osm(trains_list, railways_geojson):
                         near.append((d2, cand))
         if near:
             near.sort()
-            # Keep up to 6 closest OSM nodes across parallel Up/Down platform tracks
             for _, cand in near[:6]:
                 station_links[pt].append(cand)
                 pinned.add(cand)
@@ -738,7 +717,6 @@ def route_trains_on_osm(trains_list, railways_geojson):
             if curr != start:
                 graph[curr].append((start, cost, list(reversed(path))))
 
-    # Virtual hub links per station so parallel Up/Down OSM tracks connect seamlessly
     for pt, cands in station_links.items():
         hub = ("ST", pt)
         for c in cands:
@@ -853,7 +831,6 @@ route_trains_on_osm(compact_trains, rw_raw)
 with open(os.path.join(SERVER_DATA, "trains.json"), "w", encoding="utf-8") as f:
     json.dump(compact_trains, f, separators=(",", ":"))
 
-# Iconic pan-India stations (tier 1) matching geographic balance in reference screenshot
 TIER1_CODES = {
     "BRML", "JAT", "ASR", "LDH", "UMB", "SGNR", "NDLS", "MB", "LKO", "CNB",
     "DDU", "MGS", "PNBE", "NJP", "GHY", "LMG", "TSK", "JP", "BKN", "JSM",
@@ -939,7 +916,6 @@ for feat in stations_raw["features"]:
         lat,
     )
 
-# Also add any new 2026 stations from IVB that weren't in DataMeet
 for code, info in ivb_stations.items():
     code_u = code.strip().upper()
     if code_u in seen_station_codes:
@@ -957,8 +933,6 @@ with open(os.path.join(OUT, "stations.geojson"), "w", encoding="utf-8") as f:
 with open(os.path.join(SERVER_DATA, "stations.json"), "w", encoding="utf-8") as f:
     json.dump(server_stations, f, separators=(",", ":"))
 
-# 5. Also create a lightweight trunk network GeoJSON (from trains.json unique edges)
-# so pan-India zoom 3-5 always renders full uninterrupted corridors cleanly alongside PMTiles
 edge_set = set()
 trunk_features = []
 for t in compact_trains:
@@ -980,8 +954,6 @@ for t in compact_trains:
 with open(os.path.join(OUT, "trunk_network.geojson"), "w", encoding="utf-8") as f:
     json.dump({"type": "FeatureCollection", "features": trunk_features}, f, separators=(",", ":"))
 
-# 5b. Route corridors categorized by highest passenger service tier + train count
-# (Note: physical tracks are Broad Gauge; this represents highest train service operating on the corridor.)
 TIER_PRIORITY = {"passenger": 1, "express": 2, "superfast": 3, "premium": 4, "vb": 5}
 
 NARROW_STATION_SETS = [
@@ -1076,7 +1048,6 @@ for (a, b), info in corridor_edges.items():
 with open(os.path.join(OUT, "route_corridors.geojson"), "w", encoding="utf-8") as f:
     json.dump({"type": "FeatureCollection", "features": corridor_features}, f, separators=(",", ":"))
 
-# 5c. Physical track & special infrastructure lines (DFC freight, under-construction/proposed, narrow/mountain, suburban, bypass/siding)
 special_features = []
 for feat in rw_raw["features"]:
     p = feat.get("properties") or {}
@@ -1120,7 +1091,6 @@ for (a, b), label in narrow_train_edges.items():
 with open(os.path.join(OUT, "special_lines.geojson"), "w", encoding="utf-8") as f:
     json.dump({"type": "FeatureCollection", "features": special_features}, f, separators=(",", ":"))
 
-# 6. Process schedules.json into compact per-train stopping & passing lists (+ 2026 Vande Bharat schedules)
 compact_schedules = {}
 schedules_path = os.path.join(RAW, "schedules.json")
 if os.path.exists(schedules_path):

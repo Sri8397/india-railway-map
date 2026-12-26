@@ -1,13 +1,4 @@
 #!/usr/bin/env python3
-"""Apply the December 2025 train renumbering.
-
-12149 Pune - Patliputra/Supaul Express -> 11401
-12150 return                            -> 11402
-11401 Nandigram Express                -> 11001
-11402 return                            -> 11002
-
-The script is idempotent: it only runs when the old 12149 record is present.
-"""
 import json
 import os
 
@@ -44,7 +35,6 @@ def main():
     trains = load(trains_path, [])
     by_number = {str(t.get("number")): t for t in trains}
 
-    # Already applied?
     if "11001" in by_number and "12149" not in by_number:
         print("Renumbering already applied; nothing to do.")
         return

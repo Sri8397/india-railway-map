@@ -68,7 +68,6 @@
     });
   });
 
-  // Links such as /map?train=12951 open straight into that view.
   $effect(() => {
     if (!active || !atlas || !route.search) return;
     const params = new URLSearchParams(route.search);

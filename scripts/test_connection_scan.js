@@ -1,8 +1,5 @@
 "use strict";
 
-// Checks the connection scan against a brute-force search that tries every
-// possible trip on small random timetables.  Usage: node scripts/test_connection_scan.js [rounds] [seed]
-
 const { ConnectionScan, paretoTrips } = require("../lib/connection-scan");
 
 let seed = 20261223;
@@ -37,7 +34,6 @@ function bruteForce(routes, q) {
     routes.forEach(({ stops, mask }, train) => {
       stops.forEach((stop, board) => {
         if (stop.station !== station || board === stops.length - 1) return;
-        // Not when the train called at a better start earlier.
         const rank = q.starts.indexOf(station);
         if (!legs.length && stops.slice(0, board).some((s) => q.starts.indexOf(s.station) >= 0 && q.starts.indexOf(s.station) < rank)) return;
         for (let service = -8; service <= 24; service += 1) {
@@ -49,7 +45,6 @@ function bruteForce(routes, q) {
           for (let exit = board + 1; exit < stops.length; exit += 1) {
             const arr = service * 1440 + stops[exit].arr;
             if (arr - first >= Math.min(longest, q.limits[window])) break;
-            // Nor past a stop that is a better or equal start.
             const passed = stops.slice(board + 1, exit).some((s) => q.starts.indexOf(s.station) >= 0 && q.starts.indexOf(s.station) <= rank);
             if (!legs.length && passed) break;
             const next = [...legs, { train, board, exit, dep }];

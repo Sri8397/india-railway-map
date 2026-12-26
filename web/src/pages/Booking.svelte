@@ -5,7 +5,6 @@
   import { changesLabel, daysLabel, duration, bookingLinks, shiftDate, formatDate, localDateString, legColors } from "../lib/format.js";
   import { theme } from "../lib/theme.svelte.js";
 
-  // Only what is true of each site: there are no ratings or prices to show.
   const SELLERS = {
     ixigo: { tag: "Agent", points: ["Stations and date already filled in", "Press “Show availability” on your train"] },
     ConfirmTkt: { tag: "Agent", points: ["Stations and date already filled in", "Shows fares, waitlist and chance of confirmation"] },
@@ -33,7 +32,6 @@
     navigate(`${journeyUrl({ ...search, date: picked })}&book=${encodeURIComponent(option.id)}`, { replace: true });
   }
 
-  // The day a stop falls on, once a travel date is known.
   const dayOf = (stop) => (date ? formatDate(shiftDate(date, stop.dayOffset)) : "");
 </script>
 

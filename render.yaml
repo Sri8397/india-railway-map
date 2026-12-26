@@ -1,12 +1,10 @@
-# Hosting on Render's free plan: https://render.com/docs/blueprint-spec
 services:
   - type: web
     name: railscanner
     runtime: node
     plan: free
-    region: singapore # the nearest one to India
+    region: singapore
     buildCommand: npm ci --include=dev && npm run build
-    # The free plan has 512 MB. Without a limit, starting up takes more.
     startCommand: node --max-old-space-size=256 server.js
     healthCheckPath: /
     envVars:
@@ -16,16 +14,13 @@ services:
         value: 0.0.0.0
       - key: TZ
         value: Asia/Kolkata
-      # The AI. Render asks for these once; leave them empty to keep it off.
       - key: CLOUDFLARE_ACCOUNT_ID
         sync: false
       - key: CLOUDFLARE_API_TOKEN
         sync: false
-      # The Turso database that keeps the visitor count.
       - key: TURSO_DATABASE_URL
         sync: false
       - key: TURSO_AUTH_TOKEN
         sync: false
-      # Nothing is kept when a free server sleeps, so weekly checks are no use there.
       - key: TIMETABLE_UPDATES
         value: "off"

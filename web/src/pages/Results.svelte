@@ -14,8 +14,8 @@
   });
 
   let editing = $state(false);
-  let filtersOpen = $state(false); // phones only: wider screens always show them
-  let headHeight = $state(0); // the side columns stick below the pinned header
+  let filtersOpen = $state(false);
+  let headHeight = $state(0);
   const list = $derived(visibleOptions());
   const selected = $derived(selectedOption(list));
   const fastest = $derived(fastestOf(list));
@@ -44,7 +44,7 @@
   async function edit() {
     editing = !editing;
     if (editing) {
-      window.scrollTo(0, 0); // the open form is not pinned, so go to where it is
+      window.scrollTo(0, 0);
       await tick();
       document.getElementById("from")?.focus();
     }

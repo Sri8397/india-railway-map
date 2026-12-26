@@ -4,8 +4,6 @@
   import { link } from "../lib/router.svelte.js";
   import { legChanges } from "../lib/tripcheck.js";
 
-  // Asks for the current timetable of just this trip's trains. The page is
-  // usable meanwhile: this only adds a line, or a warning when a time changed.
   let { option, date } = $props();
   let trains = $state.raw({});
   let waited = $state(false);

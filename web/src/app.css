@@ -37,7 +37,6 @@ button:disabled { cursor: default; opacity: 0.6; }
 .skip { position: absolute; left: -999px; }
 .skip:focus { left: 1rem; top: 1rem; z-index: 50; padding: 0.6rem 1rem; background: var(--card); }
 
-/* ---------- buttons, fields, chips ---------- */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 52px; padding: 0.6rem 1.5rem; border: 2px solid transparent; border-radius: 12px; font-weight: 700; font-size: 1.1rem; line-height: 1.2; text-decoration: none; white-space: nowrap; }
 .btn:active { transform: translateY(1px); }
 .btn-go { background: var(--ink); color: var(--on-ink); }
@@ -56,7 +55,6 @@ input:focus, select:focus { outline: none; border-color: var(--ink); box-shadow:
 .pill { display: inline-block; padding: 0.05rem 0.6rem; border-radius: 99px; background: var(--soft); font-size: 0.85rem; font-weight: 600; white-space: nowrap; }
 .pill-board { background: var(--board); }
 .ticket-stub .pill { white-space: normal; }
-/* One coloured tag per card; the other facts are plain text. */
 .ticket-stub .pill:not(.pill-board) { padding: 0; background: none; color: var(--muted); font-size: 0.92rem; }
 .code { display: inline-block; padding: 0 0.4rem; border-radius: 5px; background: var(--ink); color: var(--on-ink); font-size: 0.82em; font-weight: 700; letter-spacing: 0.02em; vertical-align: 0.08em; white-space: nowrap; }
 .choice { position: relative; display: inline-block; }
@@ -68,7 +66,6 @@ input:focus, select:focus { outline: none; border-color: var(--ink); box-shadow:
 .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
 .note { font-size: 0.92rem; color: var(--muted); }
 
-/* ---------- header and footer ---------- */
 .top { position: sticky; top: 0; z-index: 30; height: var(--top-h); background: var(--board); }
 .top-bar { display: flex; align-items: center; gap: 2rem; height: 64px; padding: 0 clamp(1rem, 3vw, 2.5rem); }
 .brand { display: flex; align-items: center; gap: 0.55rem; font-weight: 800; font-size: 1.6rem; font-stretch: 85%; text-decoration: none; }
@@ -78,7 +75,6 @@ input:focus, select:focus { outline: none; border-color: var(--ink); box-shadow:
 .top nav a { text-decoration: none; border-bottom: 3px solid transparent; white-space: nowrap; }
 .top nav a:hover, .top nav [aria-current] { border-color: var(--ink); }
 .top .theme-switch { margin-left: -0.75rem; }
-/* rails and sleepers */
 .sleepers { height: 14px; background:
   linear-gradient(transparent 3px, var(--ink) 3px 5px, transparent 5px 9px, var(--ink) 9px 11px, transparent 11px),
   repeating-linear-gradient(90deg, var(--ink) 0 7px, transparent 7px 18px), var(--board); }
@@ -91,7 +87,6 @@ input:focus, select:focus { outline: none; border-color: var(--ink); box-shadow:
 .foot p { opacity: 0.85; max-width: 22rem; }
 .foot .foot-brand { font-size: 1.8rem; font-weight: 800; opacity: 1; }
 
-/* ---------- home ---------- */
 .hero { padding-top: clamp(1.5rem, 2.6vw, 2.5rem); overflow: hidden; }
 .hero h1 { font-size: clamp(2.4rem, 5.4vw, 3.9rem); }
 .hero .lead { margin: 0.6rem 0 1.3rem; font-size: 1.25rem; max-width: 34rem; }
@@ -118,7 +113,6 @@ input:focus, select:focus { outline: none; border-color: var(--ink); box-shadow:
 .block:last-of-type { padding-bottom: 4rem; }
 .block > h2 { margin-bottom: 1.5rem; }
 .boards { display: grid; gap: 1.1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
-/* station name boards */
 .board { display: flex; flex-direction: column; align-items: center; height: 100%; padding: 1.1rem 0.75rem 0.8rem; background: var(--board); border: 3px solid var(--ink); border-radius: 8px; box-shadow: 0 8px 0 var(--ink); text-align: center; text-decoration: none; transition: transform 0.15s, box-shadow 0.15s; }
 .board:hover { transform: translateY(-3px); box-shadow: 0 11px 0 var(--ink); }
 .board-stop { display: grid; }
@@ -143,7 +137,6 @@ input:focus, select:focus { outline: none; border-color: var(--ink); box-shadow:
 .zones a:hover { border-color: var(--ink); }
 .zones b { display: inline-block; min-width: 2.9rem; margin-right: 0.3rem; padding: 0 0.4rem; border-radius: 99px; background: var(--soft); text-align: center; }
 
-/* ---------- in your own words ---------- */
 .say { position: relative; z-index: 2; max-width: 46rem; margin-top: 1.6rem; }
 .say label { display: block; margin-bottom: 0.35rem; font-weight: 700; }
 .say label span { font-weight: 500; color: var(--muted); }
@@ -152,7 +145,6 @@ input:focus, select:focus { outline: none; border-color: var(--ink); box-shadow:
 .enquiry { min-height: calc(100vh - var(--top-h)); }
 .enquiry > .wrap { display: flex; flex-direction: column; width: min(100% - 2rem, 46rem); min-height: calc(100vh - var(--top-h)); min-height: calc(100dvh - var(--top-h)); padding-top: 1.75rem; }
 .enquiry-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-/* the board over the counter */
 .enquiry-sign { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.7rem; padding: 0.45rem 1.1rem 0.25rem; background: var(--board); color: var(--ink); border: 3px solid var(--ink); border-radius: 8px; font-size: clamp(1.5rem, 4vw, 2.1rem); font-stretch: 80%; text-transform: uppercase; }
 .enquiry-sign span { font-weight: 600; font-stretch: 100%; }
 .enquiry-thread { flex: 1; padding-block: 1.5rem; }
@@ -172,12 +164,10 @@ input:focus, select:focus { outline: none; border-color: var(--ink); box-shadow:
 .enquiry-ask .form-error { margin: 0 0 0.6rem; }
 .enquiry-ask .note { margin-top: 0.5rem; font-size: 0.85rem; line-height: 1.4; }
 
-/* ---------- results ---------- */
 .results { min-height: calc(100vh - var(--top-h)); padding-bottom: 3rem; }
 .results-head { padding-block: 1.75rem; background: var(--paper); border-bottom: 2px solid var(--line); }
 .results-head h1 { font-size: clamp(1.9rem, 4vw, 3rem); }
 .results-head > .wrap > h1 { margin-bottom: 1.25rem; }
-/* The route header stays under the top bar, except on phones and short screens where it would fill the view. */
 @media (min-width: 44.01rem) and (min-height: 34.01rem) {
   .results-head.pinned { position: sticky; top: var(--top-h); z-index: 20; }
   .results-head.pinned ~ .results-grid :is(.filters, .preview) { top: calc(var(--top-h) + var(--head-h, 0px) + 1rem); }
@@ -198,7 +188,6 @@ input:focus, select:focus { outline: none; border-color: var(--ink); box-shadow:
 .filters, .preview { position: sticky; top: calc(var(--top-h) + 1rem); display: grid; gap: 1.25rem; }
 .filters fieldset { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0; padding: 0; border: 0; }
 .filters legend { margin-bottom: 0.45rem; padding: 0; font-weight: 800; }
-/* The filter column is a compact, small-type version of the chips and fields. */
 .filters { gap: 0.75rem; font-size: 0.875rem; }
 .filters fieldset { gap: 0.3rem; }
 .filters legend, .filters .field label { margin-bottom: 0.25rem; }
@@ -241,7 +230,6 @@ sup { font-size: 0.6em; color: var(--signal); font-weight: 700; margin-left: 1px
   .ticket-stub { padding-inline: 0.85rem; }
 }
 
-/* ---------- map explorer ---------- */
 .explorer { position: fixed; inset: var(--top-h) 0 0; background: #dbe4ec; }
 .explorer.away { visibility: hidden; pointer-events: none; z-index: -1; }
 .explorer.dark { background: #0a0a0a; }
@@ -311,7 +299,6 @@ sup { font-size: 0.6em; color: var(--signal); font-weight: 700; margin-left: 1px
 .shortcuts dd { margin: 0; }
 kbd { padding: 0.05rem 0.45rem; background: var(--soft); border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 6px; font: 700 0.85rem var(--font); }
 
-/* ---------- booking page ---------- */
 .booking-head { padding-block: 0.8rem 1rem; }
 .booking-back { font-weight: 700; text-decoration: none; }
 .booking-back:hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -364,16 +351,14 @@ kbd { padding: 0.05rem 0.45rem; background: var(--soft); border: 1px solid var(-
   .seller-card > .btn { width: 100%; }
 }
 
-/* ---------- smaller screens ---------- */
 @media (max-width: 68rem) {
   .results-grid { grid-template-columns: 12.5rem minmax(0, 1fr); }
   .preview { display: none; }
-  .stub-map { display: inline-flex; } /* no preview here, so the card keeps a map button */
+  .stub-map { display: inline-flex; }
   .finder-grid { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
   .finder-grid .field:nth-of-type(3) { grid-column: 1; }
   .finder-grid .btn { grid-column: 2 / -1; }
 }
-/* Mid-size windows keep the side panel, just narrower. */
 @media (max-width: 56rem) {
   .explorer { --panel-w: min(21rem, 52%); }
   .explorer-left { top: 8px; left: 8px; width: min(21.5rem, calc(100% - 24px)); bottom: 70px; }
@@ -392,7 +377,6 @@ kbd { padding: 0.05rem 0.45rem; background: var(--soft); border: 1px solid var(-
   .has-panel .explorer-bottom { max-width: calc(100% - var(--panel-w) - 24px); }
   .has-panel .maplibregl-ctrl-bottom-right { display: none; }
 }
-/* Phones held upright: two-row header and a bottom sheet. */
 @media (max-width: 36rem) {
   :root { --top-h: 112px; }
   .top-bar { flex-wrap: wrap; height: 98px; align-content: center; gap: 0.35rem 1rem; padding-inline: 1rem; }
@@ -404,7 +388,6 @@ kbd { padding: 0.05rem 0.45rem; background: var(--soft); border: 1px solid var(-
   .has-panel .explorer-bottom, .has-panel .tools-row { display: none; }
   .has-panel .map-loading { top: 20%; left: 50%; }
 }
-/* Short windows: give the height back to the map. */
 @media (min-width: 36.01rem) and (max-height: 34rem) {
   :root { --top-h: 56px; }
   .top-bar { height: 48px; gap: 1rem; }
@@ -431,7 +414,6 @@ kbd { padding: 0.05rem 0.45rem; background: var(--soft); border: 1px solid var(-
   .swap { justify-self: end; height: 40px; margin: -0.3rem 0 -0.6rem; transform: rotate(90deg); }
   .results-grid { grid-template-columns: minmax(0, 1fr); }
   .filters { position: static; }
-  /* The trains come first: a short header, and the filters behind a button. */
   .results-head { padding-block: 0.9rem; }
   .results-title { gap: 0.6rem; }
   .results-title h1 { font-size: 1.4rem; line-height: 1.15; }
@@ -451,8 +433,6 @@ kbd { padding: 0.05rem 0.45rem; background: var(--soft); border: 1px solid var(-
   .filters select { height: 44px; font-size: 1rem; }
   .filters-done { display: flex; width: 100%; }
 }
-/* ---------- night ---------- */
-/* Black and neutral greys, soft white lettering, and signal yellow only where you act. */
 :root[data-theme="dark"] {
   color-scheme: dark;
   --ink: #ededed;
@@ -470,13 +450,11 @@ kbd { padding: 0.05rem 0.45rem; background: var(--soft); border: 1px solid var(-
   --muted: #a0a0a0;
   --shade: 0 1px 2px #0006, 0 10px 28px #0008;
 }
-/* Station-board yellow keeps its daytime navy lettering. */
 [data-theme="dark"] :is(.board, .enquiry-sign, .pill-board, .map-loading, .datestep button, .swap, .suggest button[aria-selected="true"], .btn-go, .choice input:checked + span) {
   --ink: #141414; --muted: #4a4636; --edge: #141414; color: #141414;
 }
 [data-theme="dark"] :is(.btn-go, .choice input:checked + span) { background: var(--board); border-color: var(--board); }
 [data-theme="dark"] .btn-go:hover { background: #ffd04a; }
-/* The header goes dark too; yellow stays on the mark, the current page and the track. */
 [data-theme="dark"] .top { background: var(--card); }
 [data-theme="dark"] .brand-mark { background: var(--board); }
 [data-theme="dark"] .brand-mark svg { fill: #141414; }
@@ -494,7 +472,6 @@ kbd { padding: 0.05rem 0.45rem; background: var(--soft); border: 1px solid var(-
 [data-theme="dark"] .foot .sleepers { background-color: #000; }
 [data-theme="dark"] .maplibregl-ctrl-group, [data-theme="dark"] .maplibregl-ctrl-attrib { background: var(--card); color: var(--ink); }
 [data-theme="dark"] .maplibregl-ctrl-group .maplibregl-ctrl-icon, [data-theme="dark"] .maplibregl-ctrl-attrib-button { filter: invert(1); }
-/* The home illustration after dark: moon, lit windows, lit station clock. */
 [data-theme="dark"] .scene-art [fill="#e9ebf2"] { fill: #141414; }
 [data-theme="dark"] .scene-art [fill="#cdd2e3"] { fill: #1c1c1c; }
 [data-theme="dark"] .scene-art [fill="#aab2cf"] { fill: #282828; }

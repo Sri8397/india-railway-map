@@ -20,7 +20,6 @@
     await showLast();
     await sent;
     await showLast();
-    // On a phone, focusing would bring the keyboard up over the answer.
     if (matchMedia("(pointer: fine)").matches) input?.focus();
   }
 

@@ -10,23 +10,17 @@ const { pack, unpack, PackedLines } = require("./lib/packed-lines");
 const { pageInfo, withPageInfo, sitemap, robots } = require("./lib/page-info");
 const { dueTrains, startTimetableUpdater } = require("./lib/timetable-updater");
 
-// Private settings, such as the AI token, may be kept in a .env file.
 if (fs.existsSync(path.join(__dirname, ".env"))) process.loadEnvFile(path.join(__dirname, ".env"));
 
 const PORT = Number(process.env.PORT) || 3456;
-// A hosted copy needs HOST=0.0.0.0; on its own the server is for this computer only.
 const HOST = process.env.HOST || "127.0.0.1";
-// The public address, for search engines and link previews. Render sets its own.
 const SITE_URL = (process.env.SITE_URL || process.env.RENDER_EXTERNAL_URL || `http://${HOST}:${PORT}`).replace(/\/+$/, "");
 const ROOT = __dirname;
 const PUBLIC_DIR = path.join(ROOT, "public");
 const DIST_DIR = path.join(ROOT, "dist");
-// Everything the running server saves. A hosted copy points SAVED_DIR at its
-// permanent disk; scripts/scrape_trains.py reads the same setting.
 const SAVED_DIR = path.resolve(ROOT, process.env.SAVED_DIR || "saved");
 fs.mkdirSync(SAVED_DIR, { recursive: true });
 
-// Load pre-processed station & train search datasets into memory
 const stations = JSON.parse(
   fs.readFileSync(path.join(ROOT, "server_data", "stations.json"), "utf8")
 );
@@ -37,7 +31,6 @@ for (const t of allTrains) {
   t.path = pack(t.coords);
   delete t.coords;
 }
-// Slip coaches are parts of a parent train, not separate services.
 const trains = allTrains.filter((t) => !/slip/i.test(String(t.number || "")));
 if (trains.length !== allTrains.length) {
   console.log(`Hiding ${allTrains.length - trains.length} slip-coach records`);
@@ -51,15 +44,11 @@ const osmSegments = new PackedLines(
   fs.existsSync(osmSegmentsPath) ? JSON.parse(fs.readFileSync(osmSegmentsPath, "utf8")) : {}
 );
 
-// Lazily built journey-planning engine.  It is rebuilt after a background
-// station scrape adds new timetable data to the in-memory schedule map.
 let journeyEngine = null;
 let journeyCache = new Map();
 let trainDaysMtime = 0;
 
 function getJourneyEngine() {
-  // The running-day scraper updates raw_data/train_days.json incrementally.
-  // Pick up new data without requiring a server restart.
   try {
     const cachePath = path.join(ROOT, "raw_data", "train_days.json");
     if (fs.existsSync(cachePath)) {
@@ -87,11 +76,6 @@ function fmtCoord4(pt) {
   return `${Number(pt[0]).toFixed(4)},${Number(pt[1]).toFixed(4)}`;
 }
 
-/**
- * Parse a timetable clock value such as "03:05", "03:05:00" or "03:05+1".
- * The optional "+N" suffix means the time belongs to N days after the train's
- * first day; overnight services use it instead of (or alongside) a day column.
- */
 function parseScheduleClock(value) {
   if (typeof value !== "string") return null;
   const match = /^(\d{1,2}):(\d{2})(?::\d{2})?(?:\+(\d+))?/.exec(value.trim());
@@ -108,11 +92,6 @@ function parseScheduleClock(value) {
   };
 }
 
-/**
- * Total scheduled run time for a train. Most rows already carry a reliable
- * duration in trains.json, but a handful of overnight services encode the
- * arrival day as "+1"/"+2" and their stored duration was computed without it.
- */
 function effectiveTrainDurationMins(train) {
   const stored = (Number(train.duration_h) || 0) * 60 + (Number(train.duration_m) || 0);
   const dep = parseScheduleClock(train.departure);
@@ -182,8 +161,6 @@ function expandTrainCoords(train) {
 }
 
 
-// Find the station dataset entries that lie on (or very close to) a train's
-// route polyline. Used when the timetable has no usable intermediate stations.
 function matchStationsAlongRoute(coords, maxDistDeg = 0.025, limit = 800) {
   const found = new Map();
   for (let i = 0; i < coords.length; i++) {
@@ -211,8 +188,6 @@ function matchStationsAlongRoute(coords, maxDistDeg = 0.025, limit = 800) {
   return Array.from(found.values()).sort((a, b) => a.idx - b.idx).slice(0, limit);
 }
 
-// Merge route-matched stations into a (possibly sparse) timetable so the train
-// details panel always lists the intermediate stations the train runs through.
 function enrichStopsWithRouteStations(
   scheduleStops,
   routeCoords,
@@ -220,9 +195,6 @@ function enrichStopsWithRouteStations(
 ) {
   const enriched = scheduleStops.map((st, i) => {
     const stCopy = { ...st };
-    // A timetable without usable times only gives us a route sequence: treat
-    // its untimed station rows as inferred stops so they stay visible instead
-    // of being hidden away as "passing" stations.
     const isEndpoint = i === 0 || i === scheduleStops.length - 1;
     if (
       promoteUntimed &&
@@ -240,8 +212,6 @@ function enrichStopsWithRouteStations(
   });
   const hasCoord = (st) => st.lon != null && st.lat != null;
 
-  // Approximate every timetable stop's position along the route, walking
-  // forward so stops keep their timetable order even when the line doubles back.
   const routeIdx = new Array(enriched.length).fill(null);
   let cursor = 0;
   for (let i = 0; i < enriched.length; i++) {
@@ -264,11 +234,7 @@ function enrichStopsWithRouteStations(
     }
   }
 
-  // Interpolate positions for stops without coordinates between their timed
-  // neighbours, and pin the first/last stops to the ends of the route.
   if (routeIdx.length) {
-    // The timetable itself is in travel order, so anchor its endpoints to the
-    // start/end of the polyline and interpolate everything in between.
     routeIdx[0] = -1;
     routeIdx[routeIdx.length - 1] = routeCoords.length;
   }
@@ -296,9 +262,6 @@ function enrichStopsWithRouteStations(
   const existing = new Set(enriched.map((st) => String(st.code).toUpperCase()));
   const merged = enriched.map((st, i) => ({ stop: st, idx: routeIdx[i], inferred: false }));
 
-  // Skip duplicate/co-located station records (e.g. CSMT and CSTM) and stops
-  // that are already in the timetable, so a fallback group never repeats a
-  // station the panel already lists.
   const placedCoords = enriched
     .filter((st) => st.lon != null && st.lat != null)
     .map((st) => [st.lon, st.lat]);
@@ -359,13 +322,11 @@ for (const t of trains) {
   if (t.number) trainByNumber.set(t.number.toUpperCase(), t);
 }
 
-// Index trains passing near each station (within ~0.02 deg) in addition to origin/dest
 const trainsByStation = new Map();
 for (const s of stations) {
   trainsByStation.set(s.code, new Set(s.train_numbers || []));
 }
 
-// Pre-build a spatial bucket index (0.05 deg grid) for fast passing-train lookup
 const stationGrid = new Map();
 for (const s of stations) {
   const gx = Math.round(s.lon * 20);
@@ -398,8 +359,6 @@ for (const [tnum, entries] of Object.entries(schedulesByTrain)) {
   }
 }
 
-// Station code -> train number -> timetable row at that station. Built lazily
-// because schedules can be extended at runtime by background scrapes.
 let scheduleStopIndex = null;
 function getScheduleStopIndex() {
   if (scheduleStopIndex) return scheduleStopIndex;
@@ -411,8 +370,6 @@ function getScheduleStopIndex() {
       let byTrain = index.get(scode);
       if (!byTrain) index.set(scode, (byTrain = new Map()));
       const prev = byTrain.get(tnum);
-      // If a train has multiple rows for the same station, prefer the one
-      // that marks an actual halt over a non-stopping pass row.
       if (!prev || (!prev[6] && entry[6])) byTrain.set(tnum, entry);
     }
   }
@@ -447,10 +404,6 @@ function isStationFresh24h(code) {
   return nowSec - lastTs < SCRAPE_TTL_SEC;
 }
 
-/**
- * ConfirmTkt numbers the day of a stop by its departure, ours by its arrival:
- * they differ when a train halts over midnight.
- */
 function scheduleTimes(st) {
   const arr = st.arr || "";
   const dep = st.dep || "";
@@ -458,7 +411,6 @@ function scheduleTimes(st) {
   return overMidnight ? [arr, `${dep}+1`, Math.max(1, (st.day || 1) - 1)] : [arr, dep, st.day || 1];
 }
 
-/** Takes scraped timetables, keyed by train number, into use. */
 function mergeScrapedIntoMemory(records) {
   let merged = 0;
 
@@ -528,7 +480,6 @@ function mergeScrapedIntoMemory(records) {
       trainByNumber.set(key, rec);
     }
 
-    // The bundled Vande Bharat times are only replaced by dated, newer ones.
     if (sc.scraped_at_ts || !(existing && (existing.type === "VB" || existing.type === "VBS"))) {
       schedulesByTrain[key] = sc.stops.map((st) => {
         const scode = (st.code || "").toUpperCase();
@@ -559,10 +510,8 @@ function mergeScrapedIntoMemory(records) {
   return merged;
 }
 
-// Merge any previously scraped trains cached on disk at startup
 mergeScrapedIntoMemory(readJson(SCRAPED_TRAINS_PATH));
 
-// Attach weekly running days where known (ConfirmTkt scrape + Vande Bharat source).
 function attachTrainDays() {
   const byNumber = new Map();
   const normalise = (days) => {
@@ -594,7 +543,6 @@ function attachTrainDays() {
     }
   } catch (_) {}
 
-  // Days read along with a newer timetable win.
   for (const [num, days] of scrapedTrainDays) byNumber.set(num, days);
 
   try {
@@ -617,7 +565,6 @@ function attachTrainDays() {
 
 attachTrainDays();
 
-/** Runs the scraper in a process of its own and resolves to its JSON summary. */
 function runScraper(args, timeout) {
   return new Promise((resolve, reject) => {
     execFile(
@@ -713,7 +660,6 @@ function sendText(req, res, type, text) {
   res.end(req.method === "HEAD" ? undefined : text);
 }
 
-/** The Brotli copy that `npm run build` made, if the browser takes it and it is up to date. */
 function compressedCopy(req, filePath, stat) {
   if (!/\bbr\b/.test(req.headers["accept-encoding"] || "")) return null;
   const base = filePath.startsWith(PUBLIC_DIR + path.sep) ? PUBLIC_DIR : DIST_DIR;
@@ -770,7 +716,6 @@ function serveFile(req, res, filePath) {
     }
 
     const copy = compressedCopy(req, filePath, stat);
-    // A weak tag: the plain file and its compressed copy hold the same thing.
     const etag = `W/"${total.toString(36)}-${Math.floor(stat.mtimeMs).toString(36)}"`;
     const headers = {
       ETag: etag,
@@ -779,7 +724,7 @@ function serveFile(req, res, filePath) {
       "Content-Type": contentType,
       "Cache-Control":
         path.dirname(filePath) === path.join(DIST_DIR, "assets")
-          ? "public, max-age=31536000, immutable" // the name changes with the contents
+          ? "public, max-age=31536000, immutable"
           : path.basename(filePath) === "rail_patches.geojson"
           ? "no-cache"
           : ext === ".pmtiles" || ext === ".geojson"
@@ -801,8 +746,6 @@ function serveFile(req, res, filePath) {
   });
 }
 
-// Unique visitors are counted as browsers: a cookie marks one already counted,
-// so only the total is stored, nothing about who visited.
 const visits = createVisits({
   url: process.env.TURSO_DATABASE_URL,
   token: process.env.TURSO_AUTH_TOKEN,
@@ -813,7 +756,6 @@ async function countVisit(req, res) {
   try {
     const counted = (req.headers.cookie || "").split(/;\s*/).includes(`${visits.cookie}=1`);
     const visitors = req.method === "POST" && !counted ? await visits.add() : await visits.read();
-    // Renewed on every visit, so a returning browser stays counted once.
     if (req.method === "POST") {
       res.setHeader("Set-Cookie", `${visits.cookie}=1; Max-Age=34560000; Path=/; SameSite=Lax; HttpOnly`);
     }
@@ -824,7 +766,6 @@ async function countVisit(req, res) {
   }
 }
 
-/** Every station along a train's route, with times where it stops, and the route line. */
 function trainStops(train) {
   const scheduled = schedulesByTrain[String(train.number).toUpperCase()];
   const routeCoords = expandTrainCoords(train);
@@ -859,10 +800,6 @@ function trainStops(train) {
     });
   }
 
-  // Fallback: the timetable is missing, has no usable times, or lists only
-  // its commercial stops without any intermediate/pass-through stations.
-  // Match the stations that actually sit along the route so the details panel
-  // still lists what the train runs through.
   const timedUsableStops = stops.filter(
     (st) =>
       st.is_stop &&
@@ -886,7 +823,6 @@ function trainStops(train) {
   return { stops, routeCoords };
 }
 
-/** The best 8 stations for a name or code typed in lower case. */
 function searchStations(q) {
   const matchedStations = [];
   for (const s of stations) {
@@ -917,8 +853,6 @@ function buildStationPayload(code) {
       const isOrig = t.from_code.toUpperCase() === code;
       const isDest = t.to_code.toUpperCase() === code;
       const stopRow = stopIndex.get(String(t.number).toUpperCase());
-      // Only list trains that actually halt here (or start/end here). Trains
-      // whose route merely runs past the station are not station services.
       const haltsHere = isOrig || isDest || Boolean(stopRow && stopRow[6]);
       if (!haltsHere) return null;
       const role = isOrig && isDest ? "origin" : isOrig ? "origin" : isDest ? "destination" : "passing";
@@ -968,7 +902,6 @@ const ai = createAi({
   stationInfo: buildStationPayload,
 });
 
-/** Reads a small JSON body. */
 async function readBody(req, limit = 16 * 1024) {
   const chunks = [];
   let size = 0;
@@ -988,12 +921,8 @@ async function handleAi(req, res, pathname) {
   try {
     if (pathname === "/api/ai") return sendJson(res, 200, { enabled: ai.enabled });
     if (req.method !== "POST") throw new AiError(405, "Send this as a POST request.");
-    // A page on another site cannot send JSON here without asking first, so it cannot use up the limit.
     if (!/^application\/json\b/i.test(req.headers["content-type"] || "")) throw new AiError(415, "Send JSON.");
     const body = await readBody(req);
-    // Behind a host such as Render, every visitor arrives from the host's own address. Render's
-    // network, Cloudflare, sets the first header itself; visitors can write the second one. The
-    // limit for the whole site holds either way.
     const address = req.headers["cf-connecting-ip"] || req.headers["x-forwarded-for"] || req.socket.remoteAddress;
     const visitor = String(address || "").split(",")[0].trim();
     if (pathname === "/api/ai/search") return sendJson(res, 200, await ai.search(body.text, visitor));
@@ -1032,7 +961,6 @@ function handleApi(req, res, parsedUrl) {
       const pad = (n) => String(n).padStart(2, "0");
       return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
     })();
-    // "any" searches all seven weekdays.
     const date = q.date === "any" ? null : /^\d{4}-\d{2}-\d{2}$/.test(String(q.date || "")) ? String(q.date) : today;
     const windowMins = Number(q.window) || 24 * 60;
     const directOnly = q.direct === "1" || q.direct === "true";
@@ -1241,7 +1169,6 @@ function handleRequest(req, res) {
     return handleApi(req, res, parsedUrl);
   }
 
-  // Map data lives in public/data; everything else is the built app in dist/.
   const baseDir = pathname.startsWith("/data/") ? PUBLIC_DIR : DIST_DIR;
   if (["/", "/journey", "/map", "/enquiry"].includes(pathname)) {
     const html = fs.readFileSync(path.join(DIST_DIR, "index.html"), "utf8");
@@ -1258,7 +1185,6 @@ function handleRequest(req, res) {
 }
 
 const server = http.createServer((req, res) => {
-  // One bad request must not stop the server for everybody else.
   try {
     handleRequest(req, res);
   } catch (err) {
@@ -1270,14 +1196,12 @@ const server = http.createServer((req, res) => {
   }
 });
 
-// Build the trip search now, so that the first visitor does not wait for it.
 getJourneyEngine();
 
 server.listen(PORT, HOST, () => {
   console.log(
     `India Railway Map running at http://${HOST}:${PORT} (${stations.length} stations, ${trains.length} trains loaded)`
   );
-  // TIMETABLE_UPDATES=off keeps a second server or a test off the network.
   if (process.env.TIMETABLE_UPDATES !== "off") startUpdater();
 });
 
@@ -1294,7 +1218,6 @@ function startUpdater() {
     runBatch: (numbers) => runScraper(["--batch", ...numbers], 20 * 60 * 1000),
     apply: ({ records, failed }) => {
       Object.assign(failures, failed);
-      // Rebuild now, so that the next search does not wait for it.
       if (mergeScrapedIntoMemory(records)) getJourneyEngine();
     },
   });

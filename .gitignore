@@ -1,23 +1,17 @@
-# Installed or built
 /node_modules/
 /dist/
 /.venv/
 
-# What the running server saves: timetable updates and the visitor count
 /saved/
 
-# Source downloads.
-# The server needs only the running days and the Vande Bharat set.
 /raw_data/*
 !/raw_data/train_days.json
 !/raw_data/ivb/
 
-# Keys and private settings
 .env*
 *.pem
 *.key
 
-# This computer only
 .DS_Store
 .agents/
 .claude/*

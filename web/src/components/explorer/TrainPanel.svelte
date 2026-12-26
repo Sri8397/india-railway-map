@@ -51,7 +51,6 @@
   const runDays = $derived(new Set((train?.days ?? []).map((d) => String(d).slice(0, 3))));
   const offDays = $derived(WEEK.filter((d) => !runDays.has(d)));
 
-  // Non-stopping stations between two halts collapse into one row.
   const rows = $derived.by(() => {
     const q = view.ui.query.trim().toLowerCase();
     let list = view.ui.order === "reverse" ? stops.toReversed() : stops.slice();

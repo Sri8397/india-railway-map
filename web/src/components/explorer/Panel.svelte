@@ -18,7 +18,6 @@
     if (body) body.scrollTop = view.scroll;
   }
 
-  // Arrow keys (or j / k) walk the list rows.
   function onkeydown(e) {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const inField = e.target.matches("input, select");

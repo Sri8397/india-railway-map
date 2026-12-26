@@ -9,7 +9,6 @@ export function navigate(url, { replace = false } = {}) {
 
 window.addEventListener("popstate", () => Object.assign(route, read()));
 
-/** Turns ordinary links into client-side navigation. */
 export function link(node) {
   const onClick = (e) => {
     if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;

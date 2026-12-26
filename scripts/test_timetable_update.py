@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Checks that a bad page or a failing site never damages a saved timetable. Uses no network."""
 import io
 import json
 import os

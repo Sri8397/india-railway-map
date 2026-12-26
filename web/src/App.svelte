@@ -11,9 +11,7 @@
   checkAi();
 
   const onMap = $derived(route.path === "/map");
-  // The map is built on first visit, then kept so it remembers where you were.
   let mapVisited = $state(false);
-  // The server gives the first page its own title; later pages are named here.
   const first = { page: location.pathname + location.search, title: document.title };
   const title = $derived.by(() => {
     if (route.path + route.search === first.page) return first.title;
